@@ -1,19 +1,30 @@
-# G81 Endless Drive — Unity / C#
+# G81 Endless Drive — Unity 6 / C#
 
-Проект переведён с Godot на Unity 6 (6000.0.40f1) и C#.
+Android countryside driving simulator prototype built with Unity 6.0.40f1.
 
-## Состояние
-Это стартовый технический прототип: создаётся бесконечная последовательность сегментов загородной дороги, базовое окружение, камера преследования и временный автомобильный блок. Это НЕ готовая игра и не модель BMW M3 Touring G81.
+## Current foundation
 
-## Сборка Android
-GitHub Actions workflow находится в `.github/workflows/unity-android.yml`.
-Для сборки Unity требуется Unity Personal/Pro license file. Добавьте в Settings → Secrets and variables → Actions секрет `UNITY_LICENSE` с полным содержимым файла лицензии Unity. После этого запустите workflow вручную через Actions → Build Unity Android APK → Run workflow.
+- Unity 6 project with Android ARM64 / IL2CPP player settings.
+- URP 17.0.3 package dependency declared in `Packages/manifest.json`.
+- Seeded procedural road mesh generation with continuous heading and grade.
+- Road segment mesh pooling; active road chunk count is bounded.
+- Road shoulders and asphalt are separate mesh submeshes.
+- Prototype vehicle follows the generated road frame and supports keyboard steering in the Editor.
+- Android CI uses GameCI Unity Builder and uploads an APK artifact when the build succeeds.
 
-На GitHub-hosted runner Unity лицензия не появляется автоматически. Без секрета workflow остановится с понятным сообщением, а не будет делать вид, что APK собран.
+## Honest scope
 
-## Следующие этапы
-1. Получить первую реальную Android-сборку.
-2. Заменить временный блок на лицензированную детальную 3D-модель G81.
-3. Реализовать сплайновые дороги с поворотами, рельефом и развилками.
-4. Добавить мобильное управление, физику, гараж, камеры, сезоны и систему повреждений.
-5. Профилировать на Galaxy S23 Ultra и настраивать качество под стабильный FPS.
+This is an early playable foundation, not a finished simulator. The current vehicle is explicitly a temporary placeholder, not a BMW M3 Touring G81 model. Vehicle Rigidbody/WheelCollider physics, touch controls, garage, seasons, detailed scenery, damage, audio, and final UI remain to be implemented. No third-party vehicle or environment assets are represented as included.
+
+## Android build
+
+Workflow: [Build Unity Android APK](.github/workflows/unity-android.yml).
+
+The workflow requires a valid Unity Personal/Pro license file in the repository Actions secret named `UNITY_LICENSE`. Add it under **Settings → Secrets and variables → Actions**. The workflow fails early with a clear message if the secret is missing. APK artifacts are retained for 14 days.
+
+## Project settings
+
+- Editor: Unity 6000.0.40f1
+- Rendering package: Universal Render Pipeline 17.0.3 (pipeline asset configuration still needs verification in Unity Editor)
+- Android: ARM64, IL2CPP, landscape
+- Package identifier: `com.kroshixxx.g81endlessdrive`
