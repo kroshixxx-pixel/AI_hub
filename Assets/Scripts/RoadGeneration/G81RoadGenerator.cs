@@ -219,7 +219,7 @@ public sealed class G81RoadGenerator : MonoBehaviour
 
     private static Material CreateMaterial(string materialName, Color color)
     {
-        Shader shader = GraphicsSettings.currentRenderPipeline != null
+        Shader shader = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null
             ? Shader.Find("Universal Render Pipeline/Lit")
             : Shader.Find("Standard");
         if (shader == null) shader = Shader.Find("Standard");
