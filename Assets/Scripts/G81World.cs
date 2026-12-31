@@ -53,7 +53,6 @@ public class G81World : MonoBehaviour
 
     private void CreateLighting()
     {
-        RenderSettings ambientLight = default;
         var lightObject = new GameObject("Sun");
         var light = lightObject.AddComponent<Light>();
         light.type = LightType.Directional;
