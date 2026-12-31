@@ -2,12 +2,21 @@ name: Build Unity Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/g81-road-foundation
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.github/workflows/unity-android.yml'
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Unity 6 Android ARM64 APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -18,7 +27,7 @@ jobs:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         run: |
           if [ -z "$UNITY_LICENSE" ]; then
-            echo "::error::Missing UNITY_LICENSE secret. Add your Unity Personal/Pro license file in repository Settings > Secrets and variables > Actions."
+            echo "::error::Missing UNITY_LICENSE secret. Add the full Unity license file as Settings > Secrets and variables > Actions > UNITY_LICENSE."
             exit 1
           fi
 
@@ -33,6 +42,7 @@ jobs:
           buildsPath: builds
           buildName: G81_Endless_Drive
           androidAppBundle: false
+          customParameters: -quit
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
