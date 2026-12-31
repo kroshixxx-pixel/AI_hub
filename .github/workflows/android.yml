@@ -53,13 +53,29 @@ jobs:
           fi
           godot --version
 
+      - name: Configure Godot Android export environment
+        run: |
+          mkdir -p "$HOME/.config/godot" "$HOME/.android" build
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+          test -x "$ANDROID_SDK_ROOT/platform-tools/adb"
+          test -x "$JAVA_HOME/bin/java"
+
       - name: Validate project
-        run: godot --headless --editor --path . --quit
+        run: godot --headless --editor --path . --quit --verbose
 
       - name: Export debug APK
         run: |
-          mkdir -p build
-          godot --headless --path . --export-debug "Android" build/G81_Endless_Drive.apk
+          godot --headless --verbose --path . --export-debug "Android" build/G81_Endless_Drive.apk
+          test -s build/G81_Endless_Drive.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
