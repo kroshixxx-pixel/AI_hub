@@ -40,6 +40,7 @@ public sealed class G81RoadGenerator : MonoBehaviour
         public MeshCollider collider;
         public Vector3 end;
         public Vector3 forward;
+        public Vector3[] centerline;
     }
 
     private void Start()
@@ -84,6 +85,33 @@ public sealed class G81RoadGenerator : MonoBehaviour
         }
     }
 
+    public bool TryGetRoadFrame(Vector3 position, out Vector3 center, out Vector3 forward)
+    {
+        center = Vector3.zero;
+        forward = Vector3.forward;
+        float bestDistance = float.MaxValue;
+        bool found = false;
+        foreach (RoadChunk chunk in active)
+        {
+            if (chunk.centerline == null) continue;
+            for (int i = 0; i < chunk.centerline.Length; i++)
+            {
+                Vector3 sample = chunk.centerline[i];
+                float distance = (new Vector2(position.x - sample.x, position.z - sample.z)).sqrMagnitude;
+                if (distance >= bestDistance) continue;
+                bestDistance = distance;
+                center = sample;
+                int next = Mathf.Min(i + 1, chunk.centerline.Length - 1);
+                int previous = Mathf.Max(i - 1, 0);
+                Vector3 direction = chunk.centerline[next] - chunk.centerline[previous];
+                direction.y = 0f;
+                forward = direction.sqrMagnitude > 0.001f ? direction.normalized : chunk.forward;
+                found = true;
+            }
+        }
+        return found;
+    }
+
     private void BuildNextChunk()
     {
         RoadChunk chunk = pool.Count > 0 ? pool.Pop() : CreateChunkObject();
@@ -94,6 +122,7 @@ public sealed class G81RoadGenerator : MonoBehaviour
         float targetTurn = RandomRange(-maxTurnPerSegment, maxTurnPerSegment);
         float targetGrade = RandomRange(-maxGrade, maxGrade);
         var vertices = new List<Vector3>((subdivisions + 1) * 4);
+        var centerline = new Vector3[subdivisions + 1];
         var shoulderTriangles = new List<int>(subdivisions * 12);
         var roadTriangles = new List<int>(subdivisions * 6);
 
@@ -102,6 +131,7 @@ public sealed class G81RoadGenerator : MonoBehaviour
         for (int i = 0; i <= subdivisions; i++)
         {
             float t = i / (float)subdivisions;
+            centerline[i] = point;
             float smooth = t * t * (3f - 2f * t);
             float localGrade = Mathf.Lerp(startGrade, targetGrade, smooth);
             yaw = Mathf.Lerp(startHeading, startHeading + targetTurn, smooth);
@@ -141,6 +171,7 @@ public sealed class G81RoadGenerator : MonoBehaviour
         chunk.collider.sharedMesh = null;
         chunk.collider.sharedMesh = mesh;
         chunk.end = point;
+        chunk.centerline = centerline;
         chunk.forward = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw)).normalized;
         chunk.gameObject.SetActive(true);
         active.Enqueue(chunk);
