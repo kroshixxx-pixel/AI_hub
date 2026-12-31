@@ -2,25 +2,25 @@ using UnityEngine;
 
 public class G81World : MonoBehaviour
 {
-    [Header("Prototype")]
-    [SerializeField] private int segmentCount = 12;
-    [SerializeField] private float segmentLength = 45f;
-    [SerializeField] private float roadWidth = 10f;
+    [Header("Prototype vehicle")]
+    [SerializeField] private float cruiseSpeed = 24f;
+    [SerializeField] private float steeringSpeed = 7f;
+    [SerializeField] private float roadWidth = 9.5f;
 
     private Transform player;
-    private Transform roadRoot;
-    private Transform sceneryRoot;
     private Camera gameCamera;
-    private float nextSegmentZ;
+    private G81RoadGenerator roadGenerator;
+
+    public Transform VehicleTransform => player;
 
     private void Start()
     {
         Application.targetFrameRate = 60;
         QualitySettings.vSyncCount = 0;
         CreateLighting();
-        CreateRoots();
         CreatePlayerPlaceholder();
-        for (int i = 0; i < segmentCount; i++) CreateSegment(i * segmentLength);
+        roadGenerator = GetComponent<G81RoadGenerator>();
+        if (roadGenerator == null) roadGenerator = gameObject.AddComponent<G81RoadGenerator>();
         CreateCamera();
         CreateHud();
     }
@@ -28,27 +28,36 @@ public class G81World : MonoBehaviour
     private void Update()
     {
         if (player == null) return;
-        float speed = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 24f : 12f;
-        float steer = Input.GetAxisRaw("Horizontal");
-        player.Translate(new Vector3(steer * 8f * Time.deltaTime, 0f, speed * Time.deltaTime), Space.World);
-        player.position = new Vector3(Mathf.Clamp(player.position.x, -roadWidth * .38f, roadWidth * .38f), player.position.y, player.position.z);
 
-        if (player.position.z + segmentLength * 5f > nextSegmentZ)
+        float speed = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)
+            ? cruiseSpeed : cruiseSpeed * 0.5f;
+        float steer = Input.GetAxisRaw("Horizontal");
+
+        if (roadGenerator != null &&
+            roadGenerator.TryGetRoadFrame(player.position, out Vector3 roadCenter, out Vector3 roadForward))
         {
-            CreateSegment(nextSegmentZ);
+            Vector3 roadRight = Vector3.Cross(Vector3.up, roadForward).normalized;
+            float lateralOffset = Vector3.Dot(player.position - roadCenter, roadRight);
+            lateralOffset = Mathf.Clamp(lateralOffset + steer * steeringSpeed * Time.deltaTime,
+                -roadWidth * 0.5f + 1.1f, roadWidth * 0.5f - 1.1f);
+
+            player.position = roadCenter + roadRight * lateralOffset;
+            player.position += roadForward * (speed * Time.deltaTime);
+            player.rotation = Quaternion.LookRotation(roadForward, Vector3.up);
         }
+        else
+        {
+            player.Translate(Vector3.forward * speed * Time.deltaTime, Space.World);
+        }
+
         if (gameCamera != null)
         {
-            Vector3 target = player.position + new Vector3(0f, 4.2f, -8f);
-            gameCamera.transform.position = Vector3.Lerp(gameCamera.transform.position, target, 5f * Time.deltaTime);
-            gameCamera.transform.LookAt(player.position + Vector3.forward * 7f);
+            Vector3 forward = player.forward;
+            Vector3 target = player.position - forward * 8f + Vector3.up * 4.2f;
+            gameCamera.transform.position = Vector3.Lerp(gameCamera.transform.position,
+                target, 5f * Time.deltaTime);
+            gameCamera.transform.LookAt(player.position + forward * 7f + Vector3.up);
         }
-    }
-
-    private void CreateRoots()
-    {
-        roadRoot = new GameObject("Procedural Road").transform;
-        sceneryRoot = new GameObject("Countryside").transform;
     }
 
     private void CreateLighting()
@@ -60,7 +69,11 @@ public class G81World : MonoBehaviour
         lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(.55f, .58f, .62f);
-        CreateMaterial("Grass", new Color(.20f, .34f, .16f));
+        RenderSettings.fog = true;
+        RenderSettings.fogColor = new Color(.60f, .68f, .72f);
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogStartDistance = 90f;
+        RenderSettings.fogEndDistance = 420f;
     }
 
     private void CreatePlayerPlaceholder()
@@ -72,38 +85,12 @@ public class G81World : MonoBehaviour
         body.transform.SetParent(player, false);
         body.transform.localScale = new Vector3(2f, .75f, 4.4f);
         body.transform.localPosition = new Vector3(0f, .25f, 0f);
-        body.GetComponent<Renderer>().material = CreateMaterial("Isle of Man Green", new Color(.02f, .24f, .13f));
-    }
-
-    private void CreateSegment(float z)
-    {
-        float bend = Mathf.Sin(z * .0017f) * 5f;
-        var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        road.name = "Road Segment";
-        road.transform.SetParent(roadRoot, false);
-        road.transform.position = new Vector3(bend, -.08f, z + segmentLength * .5f);
-        road.transform.localScale = new Vector3(roadWidth, .16f, segmentLength + .2f);
-        road.GetComponent<Renderer>().material = CreateMaterial("Asphalt", new Color(.13f, .14f, .15f));
-
-        for (int side = -1; side <= 1; side += 2)
+        var material = new Material(Shader.Find("Standard"))
         {
-            var verge = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            verge.transform.SetParent(sceneryRoot, false);
-            verge.transform.position = new Vector3(bend + side * (roadWidth * .5f + 1.5f), -.12f, z + segmentLength * .5f);
-            verge.transform.localScale = new Vector3(3f, .12f, segmentLength);
-            verge.GetComponent<Renderer>().material = CreateMaterial("Verge", new Color(.22f, .31f, .17f));
-
-            if (Mathf.Abs(z % 90f) < .1f)
-            {
-                var tree = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                tree.name = "Countryside tree";
-                tree.transform.SetParent(sceneryRoot, false);
-                tree.transform.position = new Vector3(bend + side * (roadWidth + 5f), 2.4f, z + 15f);
-                tree.transform.localScale = new Vector3(2.2f, 3.2f, 2.2f);
-                tree.GetComponent<Renderer>().material = CreateMaterial("Tree", new Color(.12f, .25f, .11f));
-            }
-        }
-        nextSegmentZ = z + segmentLength;
+            name = "Temporary Isle of Man Green",
+            color = new Color(.02f, .24f, .13f)
+        };
+        body.GetComponent<Renderer>().material = material;
     }
 
     private void CreateCamera()
@@ -126,7 +113,7 @@ public class G81World : MonoBehaviour
         var labelObject = new GameObject("Prototype Label");
         labelObject.transform.SetParent(canvas.transform, false);
         var label = labelObject.AddComponent<UnityEngine.UI.Text>();
-        label.text = "G81 ENDLESS DRIVE  |  PROTOTYPE";
+        label.text = "G81 ENDLESS DRIVE  |  ROAD FOUNDATION";
         label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
         label.fontSize = 24;
         label.color = Color.white;
@@ -135,14 +122,6 @@ public class G81World : MonoBehaviour
         rect.anchorMax = new Vector2(0f, 1f);
         rect.pivot = new Vector2(0f, 1f);
         rect.anchoredPosition = new Vector2(24f, -24f);
-        rect.sizeDelta = new Vector2(650f, 42f);
-    }
-
-    private Material CreateMaterial(string materialName, Color color)
-    {
-        var material = new Material(Shader.Find("Standard"));
-        material.name = materialName;
-        material.color = color;
-        return material;
+        rect.sizeDelta = new Vector2(700f, 42f);
     }
 }
