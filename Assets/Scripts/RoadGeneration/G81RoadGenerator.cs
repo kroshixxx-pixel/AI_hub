@@ -19,7 +19,7 @@ public sealed class G81RoadGenerator : MonoBehaviour
     [SerializeField, Min(0f)] private float shoulderWidth = 1.4f;
 
     [Header("Shape")]
-    [SerializeField, Range(0.0f, 0.035f)] private float maxCurvature = 0.018f;
+    [SerializeField, Range(0.02f, 0.45f)] private float maxTurnPerSegment = 0.24f;
     [SerializeField, Range(0f, 0.12f)] private float maxGrade = 0.055f;
 
     private readonly Queue<RoadChunk> active = new Queue<RoadChunk>();
@@ -91,7 +91,7 @@ public sealed class G81RoadGenerator : MonoBehaviour
         float startHeading = heading;
         float startGrade = grade;
 
-        float targetCurvature = RandomRange(-maxCurvature, maxCurvature);
+        float targetTurn = RandomRange(-maxTurnPerSegment, maxTurnPerSegment);
         float targetGrade = RandomRange(-maxGrade, maxGrade);
         var vertices = new List<Vector3>((subdivisions + 1) * 4);
         var shoulderTriangles = new List<int>(subdivisions * 12);
@@ -104,12 +104,11 @@ public sealed class G81RoadGenerator : MonoBehaviour
             float t = i / (float)subdivisions;
             float smooth = t * t * (3f - 2f * t);
             float localGrade = Mathf.Lerp(startGrade, targetGrade, smooth);
-            yaw += Mathf.Lerp(startHeading, startHeading + targetCurvature * segmentLength, smooth) - yaw;
+            yaw = Mathf.Lerp(startHeading, startHeading + targetTurn, smooth);
             float left = roadWidth * 0.5f;
             float outer = left + shoulderWidth;
 
             Vector3 rightVector = new Vector3(Mathf.Cos(yaw), 0f, -Mathf.Sin(yaw));
-            Vector3 upVector = Vector3.up;
             vertices.Add(point - rightVector * outer);
             vertices.Add(point - rightVector * left);
             vertices.Add(point + rightVector * left);
@@ -124,8 +123,9 @@ public sealed class G81RoadGenerator : MonoBehaviour
             }
 
             float step = segmentLength / subdivisions;
-            point += new Vector3(Mathf.Sin(yaw) * step,
-                localGrade * step, Mathf.Cos(yaw) * step);
+            if (i < subdivisions)
+                point += new Vector3(Mathf.Sin(yaw) * step,
+                    localGrade * step, Mathf.Cos(yaw) * step);
         }
 
         Mesh mesh = chunk.mesh;
@@ -179,7 +179,9 @@ public sealed class G81RoadGenerator : MonoBehaviour
 
     private static Material CreateMaterial(string materialName, Color color)
     {
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        Shader shader = GraphicsSettings.currentRenderPipeline != null
+            ? Shader.Find("Universal Render Pipeline/Lit")
+            : Shader.Find("Standard");
         if (shader == null) shader = Shader.Find("Standard");
         var material = new Material(shader) { name = materialName, color = color };
         return material;
