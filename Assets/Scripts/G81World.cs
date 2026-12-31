@@ -42,6 +42,7 @@ public class G81World : MonoBehaviour
                 -roadWidth * 0.5f + 1.1f, roadWidth * 0.5f - 1.1f);
 
             player.position = roadCenter + roadRight * lateralOffset;
+            player.position += Vector3.up * 0.65f;
             player.position += roadForward * (speed * Time.deltaTime);
             player.rotation = Quaternion.LookRotation(roadForward, Vector3.up);
         }
@@ -85,7 +86,11 @@ public class G81World : MonoBehaviour
         body.transform.SetParent(player, false);
         body.transform.localScale = new Vector3(2f, .75f, 4.4f);
         body.transform.localPosition = new Vector3(0f, .25f, 0f);
-        var material = new Material(Shader.Find("Standard"))
+        Shader shader = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null
+            ? Shader.Find("Universal Render Pipeline/Lit")
+            : Shader.Find("Standard");
+        if (shader == null) shader = Shader.Find("Standard");
+        var material = new Material(shader)
         {
             name = "Temporary Isle of Man Green",
             color = new Color(.02f, .24f, .13f)
