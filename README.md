@@ -1,29 +1,19 @@
-# G81 Endless Drive
+# G81 Endless Drive — Unity / C#
 
-Android driving-simulator project built with **Godot 4**.
+Проект переведён с Godot на Unity 6 (6000.0.40f1) и C#.
 
-## Current foundation
+## Состояние
+Это стартовый технический прототип: создаётся бесконечная последовательность сегментов загородной дороги, базовое окружение, камера преследования и временный автомобильный блок. Это НЕ готовая игра и не модель BMW M3 Touring G81.
 
-- Landscape-oriented 1920×1080 project using the mobile-friendly Compatibility renderer.
-- Continuously recycled rural-road segments (no city streets).
-- Road shoulders, center markings and guardrails.
-- Procedurally placed roadside trees and distant hills.
-- Winter/summer environment toggle.
-- Basic speed and distance HUD with touch gas/brake controls.
-- A dedicated car anchor for the detailed BMW M3 Touring G81 model.
+## Сборка Android
+GitHub Actions workflow находится в `.github/workflows/unity-android.yml`.
+Для сборки Unity требуется Unity Personal/Pro license file. Добавьте в Settings → Secrets and variables → Actions секрет `UNITY_LICENSE` с полным содержимым файла лицензии Unity. После этого запустите workflow вручную через Actions → Build Unity Android APK → Run workflow.
 
-## Important status
+На GitHub-hosted runner Unity лицензия не появляется автоматически. Без секрета workflow остановится с понятным сообщением, а не будет делать вид, что APK собран.
 
-This repository contains an early playable foundation, **not a finished game and not an APK**. A licensed or otherwise authorized detailed BMW G81 3D model has not yet been added. Advanced vehicle physics, full steering UI, garage/customization, camera modes, collisions/damage, sound and final performance tuning remain to be implemented.
-
-## Open in Godot
-
-1. Install Godot 4.4 or newer.
-2. Import `project.godot`.
-3. Open the project and run the main scene.
-
-## Android export
-
-Install the matching Godot export templates and configure the Android SDK/JDK in Godot before exporting an APK. See the [official Android export guide](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html).
-
-Target device: Samsung Galaxy S23 Ultra. A 60 FPS target is a performance goal, not a guarantee; it must be measured on-device.
+## Следующие этапы
+1. Получить первую реальную Android-сборку.
+2. Заменить временный блок на лицензированную детальную 3D-модель G81.
+3. Реализовать сплайновые дороги с поворотами, рельефом и развилками.
+4. Добавить мобильное управление, физику, гараж, камеры, сезоны и систему повреждений.
+5. Профилировать на Galaxy S23 Ultra и настраивать качество под стабильный FPS.

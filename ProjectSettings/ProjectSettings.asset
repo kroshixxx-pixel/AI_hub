@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 26
+  companyName: Kroshixxx
+  productName: G81 Endless Drive
+  defaultScreenOrientation: 4
+  defaultIsNativeResolution: 1
+  runInBackground: 1
+  usePlayerLog: 1
+  activeInputHandler: 0
+  bundleVersion: 0.1.0
+  AndroidBundleVersionCode: 1
+  AndroidMinSdkVersion: 26
+  AndroidTargetSdkVersion: 35
+  AndroidTargetArchitectures: 2
+  applicationIdentifier:
+    Android: com.kroshixxx.g81endlessdrive
+  scriptingBackend:
+    Android: 1
+  il2cppCompilerConfiguration:
+    Android: 0
+  apiCompatibilityLevel:
+    Android: 6
+  m_BuildTargetIcons: []
+  m_BuildTargetPlatformIcons: []
+  m_BuildTargetBatching: []
+  m_BuildTargetGraphicsJobs: 0
+  m_BuildTargetGraphicsJobMode: 0
+  m_BuildTargetVRSettings: []
+  m_ActiveColorSpace: 0
