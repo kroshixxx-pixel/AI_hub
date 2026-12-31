@@ -1,0 +1,9 @@
+.godot/
+.import/
+.export/
+.export_template/
+*.apk
+*.aab
+*.keystore
+*.jks
+.DS_Store
