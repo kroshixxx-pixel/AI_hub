@@ -91,21 +91,30 @@ public sealed class G81RoadGenerator : MonoBehaviour
         forward = Vector3.forward;
         float bestDistance = float.MaxValue;
         bool found = false;
+
         foreach (RoadChunk chunk in active)
         {
-            if (chunk.centerline == null) continue;
-            for (int i = 0; i < chunk.centerline.Length; i++)
+            if (chunk.centerline == null || chunk.centerline.Length < 2) continue;
+            for (int i = 0; i < chunk.centerline.Length - 1; i++)
             {
-                Vector3 sample = chunk.centerline[i];
-                float distance = (new Vector2(position.x - sample.x, position.z - sample.z)).sqrMagnitude;
+                Vector3 a = chunk.centerline[i];
+                Vector3 b = chunk.centerline[i + 1];
+                Vector3 segment = b - a;
+                Vector3 flatSegment = new Vector3(segment.x, 0f, segment.z);
+                Vector3 flatOffset = new Vector3(position.x - a.x, 0f, position.z - a.z);
+                float denominator = flatSegment.sqrMagnitude;
+                float t = denominator > 0.0001f
+                    ? Mathf.Clamp01(Vector3.Dot(flatOffset, flatSegment) / denominator)
+                    : 0f;
+                Vector3 candidate = Vector3.Lerp(a, b, t);
+                float distance = (new Vector2(position.x - candidate.x,
+                    position.z - candidate.z)).sqrMagnitude;
                 if (distance >= bestDistance) continue;
+
                 bestDistance = distance;
-                center = sample;
-                int next = Mathf.Min(i + 1, chunk.centerline.Length - 1);
-                int previous = Mathf.Max(i - 1, 0);
-                Vector3 direction = chunk.centerline[next] - chunk.centerline[previous];
-                direction.y = 0f;
-                forward = direction.sqrMagnitude > 0.001f ? direction.normalized : chunk.forward;
+                center = candidate;
+                forward = flatSegment.sqrMagnitude > 0.001f
+                    ? flatSegment.normalized : chunk.forward;
                 found = true;
             }
         }
