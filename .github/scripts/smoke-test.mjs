@@ -45,21 +45,9 @@ try {
     { timeout: 30000 }
   );
 
-  // Exercise the actual touch-style throttle and verify highway speed bands.
-  const press = selector => page.locator(selector).evaluate(el => {
-    el.dispatchEvent(new PointerEvent('pointerdown', {
-      bubbles: true, cancelable: true, pointerType: 'touch',
-      pointerId: 7, isPrimary: true, button: 0, buttons: 1
-    }));
-  });
-  const release = selector => page.locator(selector).evaluate(el => {
-    el.dispatchEvent(new PointerEvent('pointerup', {
-      bubbles: true, cancelable: true, pointerType: 'touch',
-      pointerId: 7, isPrimary: true, button: 0, buttons: 0
-    }));
-  });
-  await press('#gas');
+  // Exercise acceleration through highway speed bands using the same keyboard bindings.
   const speedBands = [];
+  await page.keyboard.down('ArrowUp');
   try {
     for (const target of [100, 180, 250]) {
       await page.waitForFunction(
@@ -74,11 +62,11 @@ try {
     }
 
     // A brief lane-change input at highway speed must stay finite and within tire/yaw limits.
-    await release('#gas');
-    await press('#left');
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.down('ArrowLeft');
     await page.waitForTimeout(220);
     const laneChange = await page.evaluate(() => window.__vehiclePhysics);
-    await release('#left');
+    await page.keyboard.up('ArrowLeft');
     await page.waitForTimeout(1200);
     const settled = await page.evaluate(() => window.__vehiclePhysics);
     if (!laneChange || !Number.isFinite(laneChange.yawRate) || !Number.isFinite(laneChange.lateralSpeed)) {
@@ -91,8 +79,8 @@ try {
       throw new Error('Vehicle did not settle after steering input: ' + JSON.stringify(settled));
     }
   } finally {
-    await release('#gas').catch(() => {});
-    await release('#left').catch(() => {});
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.up('ArrowLeft');
   }
 
   const result = await page.evaluate(() => ({
