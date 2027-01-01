@@ -20,7 +20,7 @@ export function initTraffic(api) {
     announce.timer=setTimeout(()=>notice.classList.remove('event'),2100);
   }
   function makeTrafficCar(template, lane, z, opposing=false, color=0xeeeeee) {
-    const root=new THREE.Group(); root.userData={lane,z,opposing,speed:opposing?rnd(18,29):rnd(17,31),changing:false,changeTimer:rnd(2,8),passed:false,hit:false};
+    const root=new THREE.Group(); root.userData={lane,laneFrom:lane,laneTarget:lane,laneBlend:1,z,opposing,speed:opposing?rnd(18,29):rnd(17,31),changing:false,changeTimer:rnd(2,8),passed:false,hit:false};
     const model=template.clone(true);
     model.traverse(n=>{
       if(n.isMesh){n.castShadow=true;n.receiveShadow=true;
@@ -37,13 +37,36 @@ export function initTraffic(api) {
     scene.add(root); cars.push(root); return root;
   }
   function addDebris(position, intensity) {
-    const count=Math.min(18,Math.max(5,Math.round(intensity*1.3)));
+    const count=Math.min(16,Math.max(5,Math.round(intensity*.9)));
     for(let i=0;i<count;i++){
-      const mesh=new THREE.Mesh(new THREE.BoxGeometry(rnd(.08,.28),rnd(.05,.18),rnd(.12,.4)),
-        new THREE.MeshStandardMaterial({color:[0x202326,0x55595b,0x9a9d9f,0x8d1820][i%4],roughness:.8}));
-      mesh.position.copy(position); mesh.position.x+=rnd(-1.2,1.2); mesh.position.y+=rnd(.2,1.1); mesh.position.z+=rnd(-1.4,1.4);
-      mesh.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6)); mesh.userData={vx:rnd(-5,5),vy:rnd(2,8),vz:rnd(-7,7),life:rnd(2.5,5)};
-      scene.add(mesh); debris.push(mesh);
+      const type=Math.random();
+      let geometry,material;
+      if(type<.38){
+        // Thin irregular painted body panel rather than a generic cube.
+        const shape=new THREE.Shape();
+        shape.moveTo(-.48,-.12);shape.lineTo(-.22,-.23);shape.lineTo(.34,-.19);
+        shape.lineTo(.52,-.04);shape.lineTo(.29,.19);shape.lineTo(-.34,.16);shape.closePath();
+        geometry=new THREE.ExtrudeGeometry(shape,{depth:.045,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.025,bevelThickness:.02});
+        material=new THREE.MeshStandardMaterial({color:[0x8d1820,0x303438,0x777d80][i%3],metalness:.35,roughness:.55,side:THREE.DoubleSide});
+      }else if(type<.72){
+        const shape=new THREE.Shape();
+        shape.moveTo(0,.22);shape.lineTo(rnd(.12,.25),rnd(-.02,.1));shape.lineTo(rnd(-.12,.1),-.22);shape.closePath();
+        geometry=new THREE.ShapeGeometry(shape);
+        material=new THREE.MeshPhysicalMaterial({color:0xb9d4df,transparent:true,opacity:.62,roughness:.12,metalness:.05,side:THREE.DoubleSide});
+      }else{
+        // A curved bumper/trim section with a recognizable elongated profile.
+        const shape=new THREE.Shape();
+        shape.moveTo(-.62,-.10);shape.quadraticCurveTo(0,-.27,.62,-.10);
+        shape.lineTo(.55,.10);shape.quadraticCurveTo(0,.23,-.55,.10);shape.closePath();
+        geometry=new THREE.ExtrudeGeometry(shape,{depth:.10,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.035,bevelThickness:.025});
+        material=new THREE.MeshStandardMaterial({color:0x282d31,metalness:.28,roughness:.62});
+      }
+      const mesh=new THREE.Mesh(geometry,material);
+      mesh.position.copy(position);mesh.position.x+=rnd(-1.3,1.3);mesh.position.y+=rnd(.25,1.25);mesh.position.z+=rnd(-1.5,1.5);
+      mesh.scale.setScalar(rnd(.65,1.25));
+      mesh.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));
+      mesh.userData={vx:rnd(-5,5),vy:rnd(2,8),vz:rnd(-7,7),life:rnd(2.5,5)};
+      scene.add(mesh);debris.push(mesh);
     }
   }
   function smoke(position) {
@@ -125,7 +148,7 @@ export function initTraffic(api) {
     window.__cityMode=enabled;
   }
   function createCityBlock(z) {
-    const group=new THREE.Group(); group.userData.city=true; group.position.z=z;
+    const group=new THREE.Group(); group.userData.city=true; group.position.set(roadCurve(z),0,z);
     const side= Math.random()>.5?1:-1, x=side*rnd(12,23);
     const w=rnd(7,13), h=rnd(10,28), d=rnd(9,18);
     const building=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:[0xb9b1a1,0xaaaeb0,0xd0c5b1,0x858d91][Math.floor(Math.random()*4)],roughness:.92}));
@@ -158,7 +181,15 @@ export function initTraffic(api) {
       const c=cars[i], u=c.userData;
       const dir=u.opposing?-1:1;
       u.changeTimer-=dt;
-      if(!u.opposing && u.changeTimer<0 && Math.random()<.18){u.lane=u.lane===-2.25?2.25:-2.25;u.changeTimer=rnd(4,9);announce('TRAFFIC · LANE CHANGE');}
+      if(!u.opposing && u.changeTimer<0 && u.laneBlend>=1 && Math.random()<.018){
+        u.laneFrom=u.laneTarget;u.laneTarget=u.laneTarget===-2.25?2.25:-2.25;
+        u.laneBlend=0;u.changeTimer=rnd(5,10);announce('TRAFFIC · LANE CHANGE');
+      }
+      if(u.laneBlend<1){
+        u.laneBlend=Math.min(1,u.laneBlend+dt/1.65);
+        const blend=u.laneBlend*u.laneBlend*(3-2*u.laneBlend);
+        u.lane=THREE.MathUtils.lerp(u.laneFrom,u.laneTarget,blend);
+      }
       u.z += dir*u.speed*dt;
       c.position.z=u.z;
       c.position.x=roadCurve(u.z)+u.lane;
