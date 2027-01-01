@@ -56,8 +56,8 @@ for(let i=0;i<12;i++)createSegment(i*segmentLength);
 function loadHellcat(){
  const file='Resources/Vehicles/FINAL_MODEL_Hellcat15.fbx';
  const candidates=[
-  {url:'./Assets/'+file,base:'./Assets/'},
-  {url:'../Assets/'+file,base:'../Assets/'}
+  {url:'./Assets/'+file,base:'./Assets/Resources/Vehicles/'},
+  {url:'../Assets/'+file,base:'../Assets/Resources/Vehicles/'}
  ];
  const loading=document.querySelector('#loading');
  const tryLoad=(index)=>{
