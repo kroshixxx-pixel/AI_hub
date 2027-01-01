@@ -1,1 +1,1 @@
-Trigger GitHub Pages deployment workflow from the default branch.
+Trigger browser verification after the latest deployment workflow change.
