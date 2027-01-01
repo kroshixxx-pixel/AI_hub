@@ -8,3 +8,5 @@ Continuous berm deployment: 5 overlapping 8m GLB sections per 34m segment, align
 Vehicle physics update: rear-wheel-drive acceleration, braking, speed-sensitive steering, tire grip, yaw inertia, controlled power oversteer, and body weight transfer.
 
 Cache-bust game.js module URL so browsers load the updated physics instead of a cached module.
+
+Vehicle dynamics overhaul: front/rear tire-force model, load transfer, rear-drive traction limit, and snow/dry grip differentiation.
