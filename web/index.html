@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#101712">
+  <title>G81 Endless Drive — Browser Prototype</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <main id="game">
+    <canvas id="scene"></canvas>
+    <div class="topbar">
+      <div class="brand"><strong>ENDLESS DRIVE</strong><span>COUNTRYSIDE SIMULATOR</span></div>
+      <div class="stats"><span id="speed">0</span><small>KM/H</small><span id="distance">0.0 km</span><span id="score">0 PTS</span><span id="damage">0% DAMAGE</span></div>
+    </div>
+    <div class="toolbar">
+      <button id="season">❄ Зима</button>
+      <button id="camera">Камера: сзади</button>
+      <button id="environment">Среда: трасса</button>
+      <button id="pause">ПАУЗА</button>
+    </div>
+    <div id="loading" class="loading">Загрузка трассы…</div>
+    <div id="notice" class="notice">Браузерный прототип · управление касаниями</div>
+    <div class="controls">
+      <button id="left" class="steer" aria-label="Влево">◀</button>
+      <button id="right" class="steer" aria-label="Вправо">▶</button>
+      <div class="pedals"><button id="brake">ТОРМОЗ</button><button id="gas">ГАЗ</button></div>
+    </div>
+  </main>
+  <script type="module" src="./game.js?v=traffic-crash-city-v1-20270101"></script>
+</body>
+</html>

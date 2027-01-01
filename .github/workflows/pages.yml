@@ -1,13 +1,14 @@
-# Redeploys the latest browser game from web-browser (continuous overlapping roadside snowbanks across segment joins).
 name: Deploy browser game to GitHub Pages
 on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/pages.yml'
       - 'web/**'
+      - '.github/scripts/smoke-test.mjs'
       - 'Assets/Resources/Vehicles/**'
       - 'snowbank-v2-lod0.glb'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
@@ -20,12 +21,10 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     steps:
-      - name: Checkout game source
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: web-browser
       - name: Prepare site
         run: |
           mkdir -p site/Assets/Resources
@@ -42,11 +41,12 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
       - name: Install browser test
         run: |
           npm install --no-save playwright@1.58.0
           npx playwright install --with-deps chromium
-      - name: Verify Hellcat loads in Chromium
+      - name: Verify published browser game
         env:
           SITE_URL: ${{ steps.deployment.outputs.page_url }}
         run: node .github/scripts/smoke-test.mjs "$SITE_URL"
