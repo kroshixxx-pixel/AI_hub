@@ -148,19 +148,82 @@ export function initTraffic(api) {
     window.__cityMode=enabled;
   }
   function createCityBlock(z) {
-    const group=new THREE.Group(); group.userData.city=true; group.position.set(roadCurve(z),0,z);
-    const side= Math.random()>.5?1:-1, x=side*rnd(12,23);
-    const w=rnd(7,13), h=rnd(10,28), d=rnd(9,18);
-    const building=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:[0xb9b1a1,0xaaaeb0,0xd0c5b1,0x858d91][Math.floor(Math.random()*4)],roughness:.92}));
+    const group=new THREE.Group();
+    group.userData.city=true;
+    group.position.set(roadCurve(z),0,z);
+    const side=Math.random()>.5?1:-1;
+    const x=side*rnd(13.5,25);
+    const w=rnd(8,14),h=rnd(9,27),d=rnd(10,20);
+    const palettes=[0xb9b1a1,0xaaaeb0,0xd0c5b1,0x858d91,0x9caaa4,0xc2b5a6];
+    const wallMat=new THREE.MeshStandardMaterial({color:palettes[Math.floor(Math.random()*palettes.length)],roughness:.92});
+    const trimMat=new THREE.MeshStandardMaterial({color:0xddd8cc,roughness:.85});
+    const darkMat=new THREE.MeshStandardMaterial({color:0x303b43,roughness:.55});
+    const glassMat=new THREE.MeshStandardMaterial({color:0x668897,metalness:.22,roughness:.22});
+    const roofMat=new THREE.MeshStandardMaterial({color:0x55595b,roughness:.9});
+    const building=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wallMat);
     building.position.set(x,h/2,0);building.castShadow=true;building.receiveShadow=true;group.add(building);
-    const floors=Math.max(2,Math.floor(h/3));
-    for(let f=0;f<floors;f++)for(let col=0;col<Math.floor(w/2.2);col++){
-      const win=new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.35),new THREE.MeshStandardMaterial({color:Math.random()>.15?0x7c9ca9:0xf0dca5,emissive:Math.random()>.8?0x332811:0x000000,roughness:.3}));
-      win.position.set(x-w/2+1.2+col*2.2,1.8+f*2.8,d/2+.012);group.add(win);
+    const floors=Math.max(2,Math.floor((h-1.5)/3));
+    const cols=Math.max(2,Math.floor(w/2.1));
+    function addWindow(px,py,pz,rotation=0){
+      const frame=new THREE.Mesh(new THREE.BoxGeometry(1.18,1.58,.12),trimMat);
+      frame.position.set(px,py,pz);frame.rotation.y=rotation;group.add(frame);
+      const pane=new THREE.Mesh(new THREE.PlaneGeometry(.91,1.27),glassMat);
+      pane.position.set(px,py,pz+(rotation===0?.071:0));pane.rotation.y=rotation;group.add(pane);
+      const sill=new THREE.Mesh(new THREE.BoxGeometry(1.28,.10,.24),trimMat);
+      sill.position.set(px,py-.82,pz);sill.rotation.y=rotation;group.add(sill);
+      if(Math.random()<.28){
+        const balcony=new THREE.Group();
+        const slab=new THREE.Mesh(new THREE.BoxGeometry(1.55,.12,.72),roofMat);slab.position.z=.32;balcony.add(slab);
+        const rail=new THREE.Mesh(new THREE.BoxGeometry(1.48,.48,.055),trimMat);rail.position.set(0,.34,.62);balcony.add(rail);
+        for(let post=-1;post<=1;post++) {
+          const bar=new THREE.Mesh(new THREE.BoxGeometry(.035,.46,.035),darkMat);
+          bar.position.set(post*.48,.34,.62);balcony.add(bar);
+        }
+        balcony.position.set(px,py-.86,pz+(rotation===0?.12:0));
+        balcony.rotation.y=rotation;group.add(balcony);
+      }
     }
-    const shop=new THREE.Mesh(new THREE.BoxGeometry(w+.2,.7,d+.2),new THREE.MeshStandardMaterial({color:0x374e5a,roughness:.7}));
-    shop.position.set(x,.45,0);group.add(shop);
-    scene.add(group); return group;
+    for(let floor=0;floor<floors;floor++){
+      const wy=2.05+floor*2.65;
+      for(let col=0;col<cols;col++){
+        const wx=x-w/2+1.3+col*((w-1.8)/Math.max(1,cols-1));
+        addWindow(wx,wy,d/2+.075,0);
+        if(Math.random()<.72)addWindow(wx,wy,-d/2-.075,Math.PI);
+      }
+    }
+    // The facade facing the road is detailed too, rather than leaving a blank side wall.
+    const roadSideX=x-(side*Math.max(0,w/2+.075));
+    for(let floor=0;floor<floors;floor++){
+      const wy=2.05+floor*2.65;
+      const rows=Math.max(2,Math.floor(d/2.8));
+      for(let col=0;col<rows;col++){
+        const wz=-d/2+1.45+col*((d-2.1)/Math.max(1,rows-1));
+        const frame=new THREE.Mesh(new THREE.BoxGeometry(.12,1.55,1.15),trimMat);
+        frame.position.set(roadSideX,wy,wz);group.add(frame);
+        const pane=new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.28),glassMat);
+        pane.rotation.y=side>0?-Math.PI/2:Math.PI/2;
+        pane.position.set(roadSideX-side*.07,wy,wz);group.add(pane);
+      }
+    }
+    // Roof cap and parapet break up the silhouette.
+    const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.45,.28,d+.45),roofMat);
+    roof.position.set(x,h+.12,0);roof.castShadow=true;group.add(roof);
+    for(const edge of [-1,1]){
+      const parapet=new THREE.Mesh(new THREE.BoxGeometry(w+.5,.52,.22),trimMat);
+      parapet.position.set(x,h+.48,edge*(d/2+.12));group.add(parapet);
+    }
+    // Ground-floor storefront, sign band and recessed entrance.
+    const shop=new THREE.Mesh(new THREE.BoxGeometry(w+.12,.72,d+.12),darkMat);
+    shop.position.set(x,.42,0);group.add(shop);
+    const sign=new THREE.Mesh(new THREE.BoxGeometry(w*.72,.38,.16),trimMat);
+    sign.position.set(x,1.18,d/2+.12);group.add(sign);
+    const door=new THREE.Mesh(new THREE.BoxGeometry(.92,2.05,.10),roofMat);
+    door.position.set(x+w*.28,1.08,d/2+.14);group.add(door);
+    for(let i=0;i<3;i++){
+      const mullion=new THREE.Mesh(new THREE.BoxGeometry(.055,1.75,.08),trimMat);
+      mullion.position.set(x-w*.3+i*w*.3,1.1,d/2+.15);group.add(mullion);
+    }
+    scene.add(group);return group;
   }
   function spawnTraffic() {
     if(!source)return;
