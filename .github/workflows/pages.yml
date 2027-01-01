@@ -18,7 +18,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout game source
         uses: actions/checkout@v4
@@ -42,7 +42,7 @@ jobs:
       - name: Install browser test
         run: |
           npm install --no-save playwright@1.58.0
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
       - name: Verify Hellcat loads in Chromium
         env:
           SITE_URL: ${{ steps.deployment.outputs.page_url }}
