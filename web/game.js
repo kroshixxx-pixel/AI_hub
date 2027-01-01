@@ -128,6 +128,18 @@ function addSnowBankModel(group,segmentZ,side){
  });
  group.add(bank);
 }
+function addProceduralSnowBank(group,side){
+ // Keep snowbanks visible even if the external GLB is slow or unavailable.
+ if(group.children.some(child=>child.userData.proceduralSnowbankSide===side))return;
+ const fallback=new THREE.Group();fallback.userData.proceduralSnowbankSide=side;
+ for(let i=0;i<7;i++){
+  const z=2+i*4.8;
+  const x=side*(8.1+Math.random()*.55);
+  const clump=makeSnowClump(x,z,.82+Math.random()*.48);
+  clump.position.x=x;fallback.add(clump);
+ }
+ group.add(fallback);
+}
 function makeSnowClump(x,z,scale=1){
  const geometry=new THREE.SphereGeometry(1,12,9);
  const p=geometry.attributes.position;
