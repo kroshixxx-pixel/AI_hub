@@ -269,70 +269,117 @@ addEventListener('keyup',e=>{if(['ArrowLeft','a','ArrowRight','d'].includes(e.ke
 
 const clock=new THREE.Clock();
 let firstFrameRendered=false;
-// Rear-wheel-drive arcade-sim physics: longitudinal force, tire grip, yaw inertia and body weight transfer.
-let lateralOffset=0, yawRate=0, slipAngle=0, steeringAngle=0;
-let bodyRoll=0, bodyPitch=0;
-const wheelbase=2.82;
+// Four-wheel vehicle dynamics with separate front/rear tire forces.
+// Coordinates: local +X is the car's right side, local +Z is forward.
+let lateralOffset=0, yawRate=0, steeringAngle=0, bodyRoll=0, bodyPitch=0;
+let longitudinalVelocity=0, lateralVelocity=0;
+const wheelbase=2.82, frontAxle=1.25, rearAxle=1.57;
+const vehicleMass=1900, yawInertia=3150, cgHeight=.56;
 const clamp=THREE.MathUtils.clamp;
 const damp=THREE.MathUtils.damp;
+const smoothstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 function roadHeading(z){
  const dz=.5;
  return Math.atan((roadCurve(z+dz)-roadCurve(z-dz))/(2*dz));
 }
 function animate(){
  requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.035);
- const v=Math.max(0,speed);
- const speedRatio=clamp(v/91.7,0,1);
- // Hellcat-like rear-drive torque: strong launch, broad midrange, then aerodynamic drag.
- const torqueFade=1-.38*speedRatio*speedRatio;
- const engineForce=throttle?9.1*torqueFade:0;
- const aeroDrag=.0034*v*v;
- const rollingDrag=v>0?.22:0;
- const surfaceGrip=winter?8.7:11.4;
- if(braking){
-  speed=Math.max(0,v-14.2*dt);
- }else{
-  speed=Math.max(0,v+(engineForce-aeroDrag-rollingDrag)*dt);
-  speed=Math.min(speed,91.7);
+ const dt=Math.min(clock.getDelta(),.025);
+ const oldSpeed=Math.hypot(longitudinalVelocity,lateralVelocity);
+ const forwardSpeed=Math.max(0,longitudinalVelocity);
+ const onRoad=Math.abs(car.position.x-roadCurve(car.position.z))<roadWidth*.5;
+ // Tire-road friction: cold packed snow is deliberately much less grippy than dry asphalt.
+ const mu=(winter?.69:1.08)*(onRoad?1:.48);
+ const gravity=9.81;
+ const staticFront=vehicleMass*gravity*rearAxle/wheelbase;
+ const staticRear=vehicleMass*gravity*frontAxle/wheelbase;
+ // Progressive steering rack: quick at parking speeds, calmer at high speed.
+ const speedSteerFactor=1-.58*smoothstep(12,65,forwardSpeed);
+ const maxRoadWheelAngle=.49*speedSteerFactor;
+ const targetSteer=-steer*maxRoadWheelAngle;
+ steeringAngle=damp(steeringAngle,targetSteer,steer?5.8:8.5,dt);
+ // Rear-drive engine: strong low/mid-range torque, power-limited at speed.
+ const powerWatts=475000;
+ const engineForce=throttle?Math.min(15800,powerWatts/Math.max(forwardSpeed,8))*throttle:0;
+ const aeroAcceleration=.000235*forwardSpeed*forwardSpeed;
+ const rollingAcceleration=forwardSpeed>.05?.095:0;
+ // Estimate longitudinal acceleration before transferring axle loads.
+ let longitudinalAcceleration=engineForce/vehicleMass-aeroAcceleration-rollingAcceleration;
+ let brakeAcceleration=0;
+ if(braking&&forwardSpeed>.001){
+  brakeAcceleration=Math.min(13.2*mu/1.08,forwardSpeed/Math.max(dt,.001));
+  longitudinalAcceleration=-brakeAcceleration;
  }
- // Speed-sensitive steering prevents twitchiness at high speed.
- const maxSteer=.48/(1+v/27);
- const desiredSteer=steer*maxSteer;
- steeringAngle=damp(steeringAngle,desiredSteer,7.5,dt);
- const understeer=clamp((v-24)/85,0,.24);
- let desiredYawRate=(v/wheelbase)*Math.tan(steeringAngle)*(1-understeer);
- // Power oversteer: the driven rear axle can rotate the car under throttle,
- // but tire grip caps the response so it remains recoverable on a phone.
- const powerSlip=throttle?steer*.105*clamp(v/18,0,1):0;
- slipAngle=damp(slipAngle,powerSlip,braking?8:3.2,dt);
- const driftAssist=1+(throttle?Math.abs(steer)*.13:0);
- const maxYawRate=surfaceGrip/Math.max(v,4);
- desiredYawRate=clamp(desiredYawRate*driftAssist,-maxYawRate,maxYawRate);
- yawRate=damp(yawRate,desiredYawRate,braking?5.5:4.2,dt);
- const oldRoadHeading=roadHeading(car.position.z);
- let worldHeading=oldRoadHeading+car.rotation.y;
+ // Longitudinal load transfer changes the front/rear grip balance.
+ const frontLoad=Math.max(vehicleMass*gravity*.12,staticFront-vehicleMass*longitudinalAcceleration*cgHeight/wheelbase);
+ const rearLoad=Math.max(vehicleMass*gravity*.12,staticRear+vehicleMass*longitudinalAcceleration*cgHeight/wheelbase);
+ const lowSpeed=Math.max(forwardSpeed,2.5);
+ // Slip angles at each axle include yaw velocity at the axle centres.
+ const frontSlip=Math.atan2(lateralVelocity+frontAxle*yawRate,lowSpeed)-steeringAngle;
+ const rearSlip=Math.atan2(lateralVelocity-rearAxle*yawRate,lowSpeed);
+ // Cornering stiffness and a saturating tire curve: forces build progressively, then plateau.
+ const frontStiffness=82000*(.72+.28*clamp(frontLoad/(staticFront||1),.5,1.5));
+ const rearStiffness=90000*(.72+.28*clamp(rearLoad/(staticRear||1),.5,1.5));
+ const tireCurve=(slip,stiffness,load)=>{
+  const raw=-stiffness*Math.tan(slip);
+  const limit=mu*load;
+  return limit*Math.tanh(raw/Math.max(limit,1));
+ };
+ let frontLateralForce=tireCurve(frontSlip,frontStiffness,frontLoad);
+ let rearLateralForce=tireCurve(rearSlip,rearStiffness,rearLoad);
+ // Rear tires share their friction budget with engine torque (traction control is not forced on).
+ const rearLongitudinalForce=Math.min(engineForce,Math.sqrt(Math.max(0,(mu*rearLoad)**2-rearLateralForce**2)));
+ const frontLongitudinalForce=0;
+ // Combined tire forces create the actual yaw moment; no scripted steering rotation.
+ const yawAcceleration=(frontAxle*frontLateralForce-rearAxle*rearLateralForce)/yawInertia;
+ yawRate+=yawAcceleration*dt;
+ // Small mechanical damping prevents endless oscillation without erasing a genuine slide.
+ yawRate*=Math.exp(-.42*dt);
+ // Integrate speed with engine, tire braking, drag and rolling resistance.
+ if(braking){
+  longitudinalVelocity=Math.max(0,forwardSpeed-brakeAcceleration*dt);
+ }else{
+  longitudinalVelocity=Math.max(0,forwardSpeed+(rearLongitudinalForce/vehicleMass-aeroAcceleration-rollingAcceleration)*dt);
+ }
+ // Lateral acceleration follows the sum of axle tire forces.
+ const lateralAcceleration=(frontLateralForce+rearLateralForce)/vehicleMass-yawRate*longitudinalVelocity;
+ lateralVelocity+=lateralAcceleration*dt;
+ // At a standstill, tire forces must not make the car creep sideways.
+ if(longitudinalVelocity<.25&&!throttle)lateralVelocity*=Math.exp(-5*dt);
+ lateralVelocity=clamp(lateralVelocity,-Math.max(2,forwardSpeed*.72),Math.max(2,forwardSpeed*.72));
+ // Integrate the vehicle's world heading and convert body-frame velocity to world coordinates.
+ let worldHeading=roadHeading(car.position.z)+car.rotation.y;
  worldHeading+=yawRate*dt;
- // Tire side force naturally settles lateral slip; snow has a longer, looser recovery.
- const slipRecovery=winter?1.65:3.0;
- slipAngle=damp(slipAngle,powerSlip,slipRecovery,dt);
- const travelHeading=worldHeading+slipAngle;
- const travelSpeed=v;
- const nextZ=car.position.z+travelSpeed*Math.cos(travelHeading)*dt;
- const nextWorldX=car.position.x+travelSpeed*Math.sin(travelHeading)*dt;
- car.position.z=nextZ;
- lateralOffset=nextWorldX-roadCurve(nextZ);
- car.position.x=roadCurve(nextZ)+lateralOffset;
+ const worldVx=longitudinalVelocity*Math.sin(worldHeading)+lateralVelocity*Math.cos(worldHeading);
+ const worldVz=longitudinalVelocity*Math.cos(worldHeading)-lateralVelocity*Math.sin(worldHeading);
+ const nextZ=car.position.z+worldVz*dt;
+ const nextX=car.position.x+worldVx*dt;
+ car.position.set(nextX,0,nextZ);
+ lateralOffset=nextX-roadCurve(nextZ);
  car.rotation.y=worldHeading-roadHeading(nextZ);
- // Visible body roll and pitch communicate cornering, acceleration and braking.
- const lateralG=clamp(yawRate*v/9.81,-1.15,1.15);
- const targetRoll=clamp(-lateralG*.075,-.095,.095);
- const targetPitch=clamp((braking?.055:throttle?-.028:0)+((speed-v)*-.001),-.065,.065);
- bodyRoll=damp(bodyRoll,targetRoll,5.5,dt);
- bodyPitch=damp(bodyPitch,targetPitch,4.5,dt);
+ // Chassis weight transfer: body roll/pitch are damped responses to measured acceleration.
+ const lateralG=(frontLateralForce+rearLateralForce)/vehicleMass/gravity;
+ const targetRoll=clamp(-lateralG*.105,-.115,.115);
+ const targetPitch=clamp(-longitudinalAcceleration*.006,-.075,.075);
+ bodyRoll=damp(bodyRoll,targetRoll,4.8,dt);
+ bodyPitch=damp(bodyPitch,targetPitch,4.2,dt);
  car.rotation.z=bodyRoll;
  car.rotation.x=bodyPitch;
- distance+=v*dt/1000;
+ const currentSpeed=Math.hypot(longitudinalVelocity,lateralVelocity);
+ speed=currentSpeed;
+ distance+=currentSpeed*dt/1000;
+ // Publish live physics telemetry for repeatable browser-side checks.
+ window.__vehiclePhysics={
+  model:'four-wheel bicycle dynamics',
+  speedKmh:currentSpeed*3.6,
+  lateralSpeed:lateralVelocity,
+  yawRate,
+  steeringAngle,
+  frontSlip,rearSlip,
+  frontLateralForce,rearLateralForce,
+  friction:mu,
+  surface:onRoad?'road':'offroad'
+ };
  while(segments.length&&segments[0].position.z+segmentLength<car.position.z-25){scene.remove(segments.shift());}
  let farZ=segments.length?segments[segments.length-1].position.z+segmentLength:car.position.z;
  while(farZ+segmentLength<car.position.z+segmentLength*12){createSegment(farZ);farZ+=segmentLength;}
@@ -341,15 +388,13 @@ function animate(){
  else if(cameraMode===1){targetPos=new THREE.Vector3(car.position.x,car.position.y+2.7,car.position.z-5.8);targetLook=new THREE.Vector3(car.position.x,1.2,car.position.z+15);}
  else {targetPos=new THREE.Vector3(car.position.x,car.position.y+1.9,car.position.z+1.3);targetLook=new THREE.Vector3(car.position.x,1.5,car.position.z+25);}
  camera.position.lerp(targetPos,1-Math.exp(-4*dt));camera.lookAt(targetLook);
- document.querySelector('#speed').textContent=Math.round(speed*3.6);document.querySelector('#distance').textContent=distance.toFixed(1)+' km';
+ document.querySelector('#speed').textContent=Math.round(currentSpeed*3.6);document.querySelector('#distance').textContent=distance.toFixed(1)+' km';
  renderer.render(scene,camera);
- // Track real imported-model bounds inside the current camera frustum, including portrait viewports.
  if(snowBankTemplate){
   camera.updateMatrixWorld(true);
   const viewProjection=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   const frustum=new THREE.Frustum().setFromProjectionMatrix(viewProjection);
-  let visibleModelCount=0;
-  let sampleBounds=null;
+  let visibleModelCount=0,sampleBounds=null;
   for(const segment of segments){
    for(const side of [-1,1]){
     const bank=segment.getObjectByName('importedSnowBank'+(side<0?'Left':'Right'));
