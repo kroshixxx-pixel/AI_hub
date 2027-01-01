@@ -200,6 +200,7 @@ function loadHellcat(){
     }
    });
    placeholder.visible=false;
+   document.querySelector('#loading').textContent='Dodge Challenger Hellcat загружен';
    car.add(obj);
   },undefined,err=>{
    console.warn('Hellcat load attempt failed:',candidate.url,err);
