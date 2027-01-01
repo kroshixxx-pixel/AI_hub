@@ -96,9 +96,9 @@ function addSnowBankModel(group,segmentZ,side){
  bounds.setFromObject(bank);
  const dimensions=bounds.getSize(new THREE.Vector3());
  const center=bounds.getCenter(new THREE.Vector3());
- bank.position.sub(center);
- bank.scale.set(6.2/Math.max(.001,dimensions.x),2.65/Math.max(.001,dimensions.y),segmentLength/Math.max(.001,dimensions.z));
- bank.position.set(side*8.35,1.28,segmentLength/2);
+ const sx=6.2/Math.max(.001,dimensions.x),sy=2.65/Math.max(.001,dimensions.y),sz=segmentLength/Math.max(.001,dimensions.z);
+ bank.scale.set(sx,sy,sz);
+ bank.position.set(side*8.35-center.x*sx,1.28-center.y*sy,segmentLength/2-center.z*sz);
  bank.traverse(node=>{
   if(node.isMesh){
    node.castShadow=true;node.receiveShadow=true;
