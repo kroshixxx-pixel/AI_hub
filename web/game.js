@@ -109,8 +109,11 @@ function addSnowBankModel(group,segmentZ,side){
  if(group.getObjectByName(bankName))return;
  const bank=new THREE.Group();
  bank.name=bankName;
- // Keep the uploaded model's proportions. Its native long axis is X, so turn it to follow the road.
- for(let i=0;i<4;i++){
+ // Build a continuous roadside berm from overlapping copies of the supplied GLB.
+ // Five evenly spaced centres per 34 m road segment keep the pattern continuous across segment boundaries.
+ const bankSpacing=segmentLength/5;
+ const bankCount=5;
+ for(let i=0;i<bankCount;i++){
   const model=snowBankTemplate.clone(true);
   model.position.set(0,0,0);
   model.rotation.set(0,0,0);
@@ -119,21 +122,21 @@ function addSnowBankModel(group,segmentZ,side){
   let bounds=new THREE.Box3().setFromObject(model);
   let size=bounds.getSize(new THREE.Vector3());
   const rotateToRoad=size.x>size.z;
-  const targetZ=1.0+i*8.25;
-  // Follow the road tangent at each bank's position, not a fixed world-Z direction.
+  const targetZ=bankSpacing*(i+0.5);
+  // Orient each overlapping section to the local road tangent.
   const roadAngle=Math.atan(roadCurve(segmentZ+targetZ+0.5)-roadCurve(segmentZ+targetZ-0.5));
   model.rotation.y=(rotateToRoad?Math.PI/2:0)+roadAngle;
   model.updateMatrixWorld(true);
   bounds=new THREE.Box3().setFromObject(model);
   size=bounds.getSize(new THREE.Vector3());
-  // Keep the original proportions and set an exact 8 m length along the road.
+  // Preserve the GLB proportions: its 8 m length overlaps the next section by about 1.2 m.
   const scale=8.0/Math.max(size.x,size.z,.001);
   model.scale.setScalar(scale);
   const center=bounds.getCenter(new THREE.Vector3());
   const lateral=side*6.35;
   const targetX=roadCurve(segmentZ+targetZ)-roadCurve(segmentZ)+lateral*Math.cos(roadAngle);
   const alignedZ=targetZ-lateral*Math.sin(roadAngle);
-  // The roadside snow surface is at y=-0.16; bury the bank base 0.22 m below it.
+  // Sink the base beneath the roadside snow so the berm joins the terrain.
   model.position.set(targetX-center.x*scale,-bounds.min.y*scale-0.38,alignedZ-center.z*scale);
   model.userData.importedSnowbank=true;
   model.traverse(node=>{
@@ -149,7 +152,7 @@ function addSnowBankModel(group,segmentZ,side){
   bank.add(model);
  }
  group.add(bank);
- snowBankInstanceCount+=4;
+ snowBankInstanceCount+=5;
  window.__snowbankDebug.instanceCount=snowBankInstanceCount;
 }
 function makeSnowClump(x,z,scale=1){
