@@ -12,3 +12,4 @@ Cache-bust game.js module URL so browsers load the updated physics instead of a 
 Vehicle dynamics overhaul: front/rear tire-force model, load transfer, rear-drive traction limit, and snow/dry grip differentiation.
 Browser cache key: hellcat-tire-physics-v3-20270101.
 Hellcat nonlinear tire and RWD drivetrain handling v4
+Hellcat physics syntax correction v5
