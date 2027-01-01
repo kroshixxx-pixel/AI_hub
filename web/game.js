@@ -387,7 +387,7 @@ function animate(){
   // Keep the whole vehicle on the drivable shoulder envelope. The snowbank is
   // scenery, not an invisible runway; crossing its inner edge costs speed.
   const roadOffsetAfterStep=car.position.x-roadCurve(car.position.z);
-  const safeCenterOffset=4.72;
+  const safeCenterOffset=3.95;
   if(Math.abs(roadOffsetAfterStep)>safeCenterOffset){
    car.position.x=roadCurve(car.position.z)+Math.sign(roadOffsetAfterStep)*safeCenterOffset;
    lateralVelocity*=.18;
@@ -415,6 +415,8 @@ function animate(){
   frontSlip:filteredFrontSlip,
   rearSlip:filteredRearSlip,
   friction:surfaceGrip,
+  roadOffset:lateralOffset,
+  roadHalfWidth:roadWidth*.5,
   surface:Math.abs(lateralOffset)<roadWidth*.5?'road':'offroad'
  };
  while(segments.length&&segments[0].position.z+segmentLength<car.position.z-25){scene.remove(segments.shift());}
