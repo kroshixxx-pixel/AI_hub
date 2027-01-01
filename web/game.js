@@ -289,7 +289,7 @@ function roadHeading(z){
 function engineTorque(rpm){
  const x=clamp(rpm,900,6500);
  // Broad supercharged V8 torque plateau, tapering towards the rev limiter.
- return 650+225*Math.exp(-((x-3900)/1750)**2)-Math.max(0,x-5400)*.12;
+ return 650+225*Math.exp(-(((x-3900)/1750)**2))-Math.max(0,x-5400)*.12;
 }
 function tireForce(slip,stiffness,load,mu){
  // Smooth Pacejka-style curve: linear near centre, progressively saturating at the limit.
