@@ -88,45 +88,19 @@ snowBankLoader.load('./snowbank-v2-lod0.glb',gltf=>{
  });
 },undefined,error=>{console.error('Snowbank GLB failed to load; using procedural snowbanks:',error);segments.forEach(segment=>{for(const side of [-1,1])addSnowBankModel(segment,segment.position.z,side);});});
 function addSnowBankModel(group,segmentZ,side){
+ // Use guaranteed visible procedural banks; the imported GLB is deliberately not allowed to replace them.
  const fallbackKey='snowBankFallback'+(side<0?'Left':'Right');
- const oldFallback=group.getObjectByName(fallbackKey);
- if(snowBankTemplate){
-  if(oldFallback)group.remove(oldFallback);
- }else{
-  if(oldFallback)return;
-  // Procedural roadside snow ridge remains visible even if the external GLB cannot load.
-  const fallback=new THREE.Group();
-  fallback.name=fallbackKey;
-  for(let i=0;i<10;i++){
-   const mound=makeSnowClump(side*(8.25+Math.random()*.65),2+i*3.25,0.85+Math.random()*.55);
-   fallback.add(mound);
-  }
-  group.add(fallback);
-  return;
+ if(group.getObjectByName(fallbackKey))return;
+ const fallback=new THREE.Group();
+ fallback.name=fallbackKey;
+ const bankMaterial=snowDriftMaterials[1];
+ for(let i=0;i<12;i++){
+  const mound=makeSnowClump(side*(7.35+Math.random()*.35),1.5+i*2.8,1.15+Math.random()*.35);
+  mound.material=bankMaterial;
+  mound.scale.set(mound.scale.x*1.35,mound.scale.y*1.2,mound.scale.z*1.25);
+  fallback.add(mound);
  }
- const bank=snowBankTemplate.clone(true);
- bank.rotation.y=0;
- let bounds=new THREE.Box3().setFromObject(bank);
- const size=bounds.getSize(new THREE.Vector3());
- // Most roadside assets are authored along X; turn their longest horizontal axis to the road direction.
- if(size.x>size.z) bank.rotation.y=Math.PI/2;
- bank.updateMatrixWorld(true);
- bounds.setFromObject(bank);
- const dimensions=bounds.getSize(new THREE.Vector3());
- const center=bounds.getCenter(new THREE.Vector3());
- const sx=6.2/Math.max(.001,dimensions.x),sy=2.65/Math.max(.001,dimensions.y),sz=segmentLength/Math.max(.001,dimensions.z);
- bank.scale.set(sx,sy,sz);
- bank.position.set(side*8.35-center.x*sx,1.28-center.y*sy,segmentLength/2-center.z*sz);
- bank.traverse(node=>{
-  if(node.isMesh){
-   node.castShadow=true;node.receiveShadow=true;
-   if(node.material){
-    const materials=Array.isArray(node.material)?node.material:[node.material];
-    materials.forEach(material=>{material.side=THREE.DoubleSide;material.needsUpdate=true;});
-   }
-  }
- });
- group.add(bank);
+ group.add(fallback);
 }
 function addProceduralSnowBank(group,side){
  // Keep snowbanks visible even if the external GLB is slow or unavailable.
