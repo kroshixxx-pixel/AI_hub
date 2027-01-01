@@ -119,17 +119,22 @@ function addSnowBankModel(group,segmentZ,side){
   let bounds=new THREE.Box3().setFromObject(model);
   let size=bounds.getSize(new THREE.Vector3());
   const rotateToRoad=size.x>size.z;
-  if(rotateToRoad)model.rotation.y=Math.PI/2;
+  const targetZ=1.0+i*8.25;
+  // Follow the road tangent at each bank's position, not a fixed world-Z direction.
+  const roadAngle=Math.atan(roadCurve(segmentZ+targetZ+0.5)-roadCurve(segmentZ+targetZ-0.5));
+  model.rotation.y=(rotateToRoad?Math.PI/2:0)+roadAngle;
   model.updateMatrixWorld(true);
   bounds=new THREE.Box3().setFromObject(model);
   size=bounds.getSize(new THREE.Vector3());
-  // The model's length follows Z and is 8 metres; scale uniformly to avoid distorting the asset.
+  // Keep the original proportions and set an exact 8 m length along the road.
   const scale=8.0/Math.max(size.x,size.z,.001);
   model.scale.setScalar(scale);
   const center=bounds.getCenter(new THREE.Vector3());
-  const targetX=side*6.35;
-  const targetZ=1.0+i*8.25;
-  model.position.set(targetX-center.x*scale,-bounds.min.y*scale-0.22,targetZ-center.z*scale);
+  const lateral=side*6.35;
+  const targetX=roadCurve(segmentZ+targetZ)-roadCurve(segmentZ)+lateral*Math.cos(roadAngle);
+  const alignedZ=targetZ-lateral*Math.sin(roadAngle);
+  // The roadside snow surface is at y=-0.16; bury the bank base 0.22 m below it.
+  model.position.set(targetX-center.x*scale,-bounds.min.y*scale-0.38,alignedZ-center.z*scale);
   model.userData.importedSnowbank=true;
   model.traverse(node=>{
    if(node.isMesh){
