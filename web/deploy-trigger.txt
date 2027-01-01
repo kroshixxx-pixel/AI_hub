@@ -1,3 +1,5 @@
 Deploy the current web-browser branch assets.
 
 Startup overlay fix: 2027-01-01T12:05:00Z
+
+Smoke-test signal adjustment: 2027-01-01T12:07:00Z
