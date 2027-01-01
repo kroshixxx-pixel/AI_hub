@@ -49,7 +49,7 @@ function makeRibbon(group,segmentZ,start,length,width,y,material,lateral=0,steps
   const center=roadCurve(segmentZ+z)-base+lateral;
   positions.push(center-width/2,y,z,center+width/2,y,z);
   uvs.push(0,z/8,1,z/8);
-  if(i<steps){const n=i*2;indices.push(n,n+1,n+2,n+1,n+3,n+2);}
+  if(i<steps){const n=i*2;indices.push(n,n+2,n+1,n+1,n+2,n+3);}
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
