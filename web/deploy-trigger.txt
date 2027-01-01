@@ -22,3 +22,5 @@ Highway handling v8: calibrated steering lock for 60–300 km/h, corrected rolli
 Browser cache key: highway-physics-v8-20270101.
 
 Browser verification v8: accelerate through 100/180/250 km/h, perform a high-speed lane-change input, and assert finite/stable tire and yaw values.
+
+Browser test correction: drive and steering inputs now use explicit touch PointerEvents for reliable Android-control simulation.
