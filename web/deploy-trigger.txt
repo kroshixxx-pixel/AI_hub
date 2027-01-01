@@ -17,3 +17,6 @@ Stable high-grip Hellcat handling and handbrake removal v6
 
 Vehicle handling update v7: two-axle tire forces, speed-sensitive steering, load transfer, yaw inertia, and stable tire grip.
 Browser cache key: beamng-style-dynamics-v7-20270101.
+
+Highway handling v8: calibrated steering lock for 60–300 km/h, corrected rolling/aerodynamic drag, axle-specific friction circle, tire relaxation, and aerodynamic downforce.
+Browser cache key: highway-physics-v8-20270101.
