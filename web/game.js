@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const canvas=document.querySelector('#scene');
 // Never let the loading badge depend on WebGL rendering or external model downloads.
@@ -78,42 +79,67 @@ car.position.set(0,0,5);
 function roadCurve(z){return Math.sin(z*.0042)*15+Math.sin(z*.0013)*8;}
 function makeTree(x,z,scale=1){const group=new THREE.Group();group.position.set(x,0,z);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mats.trunk);trunk.position.y=1.05*scale;trunk.castShadow=true;group.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.17)*scale,2.3*scale,7),mats.leaf);crown.position.y=(2.3+i*.55)*scale;crown.castShadow=true;group.add(crown);}return group;}
 let snowBankTemplate=null;
+let snowBankInstanceCount=0;
+window.__snowbankDebug={status:'loading',source:'snowbank-v2-lod0.glb',meshCount:0,instanceCount:0,error:null};
 const snowBankLoader=new GLTFLoader();
+// The supplied GLB uses EXT_meshopt_compression; without this decoder GLTFLoader rejects it.
+snowBankLoader.setMeshoptDecoder(MeshoptDecoder);
 snowBankLoader.load('./snowbank-v2-lod0.glb',gltf=>{
  snowBankTemplate=gltf.scene;
  snowBankTemplate.updateMatrixWorld(true);
- // Add the imported model to segments that were created before the file finished loading.
- segments.forEach(segment=>{
-  for(const side of [-1,1]) addSnowBankModel(segment,segment.position.z,side);
- });
-},undefined,error=>{console.error('Snowbank GLB failed to load:',error);});
+ let meshCount=0;
+ snowBankTemplate.traverse(node=>{if(node.isMesh)meshCount++;});
+ if(!meshCount)throw new Error('The imported snowbank GLB contains no mesh objects.');
+ window.__snowbankDebug={status:'loaded',source:'snowbank-v2-lod0.glb',meshCount,instanceCount:0,error:null};
+ // Segments created before the asynchronous GLB load also receive the real imported model.
+ segments.forEach(segment=>{for(const side of [-1,1])addSnowBankModel(segment,segment.position.z,side);});
+ console.info('Imported snowbank GLB loaded:',meshCount,'mesh(es); instances:',snowBankInstanceCount);
+ },undefined,error=>{
+ window.__snowbankDebug={status:'error',source:'snowbank-v2-lod0.glb',meshCount:0,instanceCount:snowBankInstanceCount,error:String(error)};
+ console.error('Snowbank GLB failed to load:',error);
+});
 function addSnowBankModel(group,segmentZ,side){
- // Use only the user's imported GLB asset; no procedural mound substitute.
- if(!snowBankTemplate)return;
+ if(!snowBankTemplate||!winter)return;
  const bankName='importedSnowBank'+(side<0?'Left':'Right');
  if(group.getObjectByName(bankName))return;
  const bank=new THREE.Group();
  bank.name=bankName;
- // Repeat the imported bank mesh along each road segment, fitting its bounds to a natural roadside profile.
+ // The asset is authored with its long axis along X; rotate it so the length follows the road.
  for(let i=0;i<4;i++){
   const model=snowBankTemplate.clone(true);
-  model.rotation.y=0;
+  // Keep the GLB's authored scale (3x) and offset, then normalize the roadside dimensions.
+  const authoredScale=model.scale.clone();
+  model.position.set(0,0,0);
+  model.rotation.set(0,0,0);
   model.updateMatrixWorld(true);
   let bounds=new THREE.Box3().setFromObject(model);
-  const initialSize=bounds.getSize(new THREE.Vector3());
-  // Normalize assets authored along X so the long axis follows the road (Z).
-  if(initialSize.x>initialSize.z){model.rotation.y=Math.PI/2;model.updateMatrixWorld(true);bounds=new THREE.Box3().setFromObject(model);}
-  const size=bounds.getSize(new THREE.Vector3());
-  const center=bounds.getCenter(new THREE.Vector3());
-  const sx=3.35/Math.max(size.x,.001);
-  const sy=1.65/Math.max(size.y,.001);
-  const sz=8.25/Math.max(size.z,.001);
-  model.scale.set(sx,sy,sz);
-  model.position.set(side*6.85-center.x*sx,-bounds.min.y*sy,1.2+i*8.35-center.z*sz);
+  let size=bounds.getSize(new THREE.Vector3());
+  const rotated=size.x>size.z;
+  if(rotated)model.rotation.y=Math.PI/2;
+  model.updateMatrixWorld(true);
+  bounds=new THREE.Box3().setFromObject(model);
+  size=bounds.getSize(new THREE.Vector3());
+  const fx=3.4/Math.max(size.x,.001);
+  const fy=1.65/Math.max(size.y,.001);
+  const fz=8.1/Math.max(size.z,.001);
+  // Rotation swaps the local X/Z axes, so map target dimensions back to local scale.
+  model.scale.set(
+   authoredScale.x*(rotated?fz:fx),
+   authoredScale.y*fy,
+   authoredScale.z*(rotated?fx:fz)
+  );
+  const worldFx=rotated?fx:fz;
+  const worldFz=rotated?fz:fx;
+  const targetZ=1.0+i*8.25;
+  model.position.set(side*6.7-bounds.getCenter(new THREE.Vector3()).x*worldFx,
+   -bounds.min.y*fy,
+   targetZ-bounds.getCenter(new THREE.Vector3()).z*worldFz);
   model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
   bank.add(model);
  }
  group.add(bank);
+ snowBankInstanceCount+=4;
+ window.__snowbankDebug.instanceCount=snowBankInstanceCount;
 }
 function makeSnowClump(x,z,scale=1){
  const geometry=new THREE.SphereGeometry(1,12,9);
