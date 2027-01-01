@@ -1,1 +1,1 @@
-Trigger browser verification after the latest deployment workflow change.
+Trigger browser verification on the supported Ubuntu runner.
