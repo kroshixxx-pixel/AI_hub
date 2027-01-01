@@ -128,7 +128,7 @@ export function initTraffic(api) {
       c.rotation.y=(u.opposing?Math.PI:0) + Math.atan((roadCurve(u.z+1)-roadCurve(u.z-1))/2);
       const dz=Math.abs(u.z-pz), dx=Math.abs(c.position.x-px);
       if(dz<5.0 && dx<2.05 && !u.hit)collide(c,dz);
-      if(!u.opposing && u.lane>0 && u.z<pz-7 && u.z>pz-22 && !u.passed){
+      if(!u.opposing && u.z<pz-7 && u.z>pz-22 && !u.passed){
         u.passed=true;
         if(dx<3.8){announce('CLEAN OVERTAKE',120);window.__lastManeuver='Clean Overtake';}
       }
@@ -155,7 +155,7 @@ export function initTraffic(api) {
     } else {
       while(cityBlocks.length)scene.remove(cityBlocks.pop());
     }
-    const lane=clamp(Math.round((px-roadCurve(pz))/4.5)*4.5,-4.5,4.5);
+    const lane=(px-roadCurve(pz))>=0?2.25:-2.25;
     if(Math.abs(lane-lastLane)>.8){
       const returningToLane=lane<lastLane;
       const closing=cars.find(c=>!c.userData.opposing && c.userData.z>pz && c.userData.z-pz<12 && Math.abs(c.position.x-(roadCurve(pz)+lane))<2.8);
