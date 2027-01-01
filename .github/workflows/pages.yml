@@ -7,6 +7,7 @@ on:
       - '.github/workflows/pages.yml'
       - 'web/**'
       - 'Assets/Resources/Vehicles/**'
+      - 'snowbank-v2-lod0.glb'
 permissions:
   contents: read
   pages: write
@@ -30,6 +31,7 @@ jobs:
           mkdir -p site/Assets/Resources
           cp -R web/. site/
           cp -R Assets/Resources/Vehicles site/Assets/Resources/
+          cp snowbank-v2-lod0.glb site/snowbank-v2-lod0.glb
           touch site/.nojekyll
       - name: Configure Pages
         uses: actions/configure-pages@v5
