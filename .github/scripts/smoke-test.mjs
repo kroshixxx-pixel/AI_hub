@@ -15,7 +15,7 @@ const browser = await chromium.launch({
 });
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const errors = [];
   const failed = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -39,6 +39,12 @@ try {
     { timeout: 60000 }
   );
 
+  await page.waitForFunction(
+    () => (window.__snowbankDebug?.visibleModelCount || 0) > 0,
+    null,
+    { timeout: 30000 }
+  );
+
   const result = await page.evaluate(() => ({
     message: document.querySelector('#loading')?.textContent,
     canvas: !!document.querySelector('#scene'),
@@ -54,6 +60,9 @@ try {
   }
   if (result.snowbank?.status !== 'loaded' || result.snowbank.meshCount < 1 || result.snowbank.instanceCount < 2) {
     throw new Error('Imported snowbank GLB did not create visible scene instances: ' + JSON.stringify(result.snowbank));
+  }
+  if (result.snowbank.visibleModelCount < 1) {
+    throw new Error('Imported snowbank model bounds are outside the camera frustum on a portrait viewport: ' + JSON.stringify(result.snowbank));
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
   if (failed.length) throw new Error('Failed network requests: ' + JSON.stringify(failed));
