@@ -41,14 +41,38 @@ car.position.set(0,0,5);
 function roadCurve(z){return Math.sin(z*.0042)*15+Math.sin(z*.0013)*8;}
 function makeTree(x,z,scale=1){const group=new THREE.Group();group.position.set(x,0,z);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mats.trunk);trunk.position.y=1.05*scale;trunk.castShadow=true;group.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.17)*scale,2.3*scale,7),mats.leaf);crown.position.y=(2.3+i*.55)*scale;crown.castShadow=true;group.add(crown);}return group;}
 function makeRock(x,z,s){const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),mats.rock);mesh.position.set(x,s*.55,z);mesh.scale.set(1.5,.9,1);mesh.rotation.y=Math.random()*3;mesh.castShadow=true;return mesh;}
+function makeRibbon(group,segmentZ,start,length,width,y,material,lateral=0,steps=Math.max(2,Math.ceil(length/2))){
+ const positions=[],uvs=[],indices=[];
+ const base=roadCurve(segmentZ);
+ for(let i=0;i<=steps;i++){
+  const z=start+length*i/steps;
+  const center=roadCurve(segmentZ+z)-base+lateral;
+  positions.push(center-width/2,y,z,center+width/2,y,z);
+  uvs.push(0,z/8,1,z/8);
+  if(i<steps){const n=i*2;indices.push(n,n+1,n+2,n+1,n+3,n+2);}
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+ geometry.setIndex(indices);geometry.computeVertexNormals();
+ const mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;group.add(mesh);return mesh;
+}
 function createSegment(z){
- const group=new THREE.Group();group.position.z=z;const bend=roadCurve(z+segmentLength/2);
- const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,segmentLength+1),winter?mats.snow:mats.grass);ground.rotation.x=-Math.PI/2;ground.position.set(bend,-.13,segmentLength/2);ground.receiveShadow=true;group.add(ground);
- const asphalt=new THREE.Mesh(new THREE.BoxGeometry(roadWidth,.18,segmentLength+.3),mats.road);asphalt.position.set(bend,0,segmentLength/2);asphalt.receiveShadow=true;group.add(asphalt);
+ const group=new THREE.Group();group.position.set(roadCurve(z),0,z);
+ makeRibbon(group,z,0,segmentLength,110,-.16,winter?mats.snow:mats.grass,0,18);
+ makeRibbon(group,z,0,segmentLength,13.2,-.045,mats.rock,0,18);
+ makeRibbon(group,z,0,segmentLength,roadWidth,.015,mats.road,0,18);
  for(const side of [-1,1]){
-  const edge=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,segmentLength),mats.line);edge.position.set(bend+side*(roadWidth/2-.35),.105,segmentLength/2);group.add(edge);
-  for(let i=0;i<4;i++){const zz=segmentLength*(i+.3)/4;const x=bend+side*(12+Math.random()*15);group.add(Math.random()>.25?makeTree(x,zz,0.75+Math.random()*.8):makeRock(x,zz,1+Math.random()*2));}
-  const verge=new THREE.Mesh(new THREE.BoxGeometry(8,.12,segmentLength),winter?mats.snow:mats.grass);verge.position.set(bend+side*9,-.08,segmentLength/2);group.add(verge);
+  makeRibbon(group,z,0,segmentLength,.14,.032,mats.line,side*(roadWidth/2-.28),18);
+  for(let i=0;i<4;i++){
+   const zz=segmentLength*(i+.3)/4;
+   const x=side*(12+Math.random()*15);
+   group.add(Math.random()>.25?makeTree(x,zz,0.75+Math.random()*.8):makeRock(x,zz,1+Math.random()*2));
+  }
+ }
+ // Dashed center line follows the same curve as the asphalt.
+ for(let zz=1;zz<segmentLength;zz+=12){
+  makeRibbon(group,z,zz,5,.11,.027,mats.line,0,3);
  }
  scene.add(group);segments.push(group);
 }
