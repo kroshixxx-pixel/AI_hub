@@ -1,0 +1,14 @@
+name: Check Pages environment
+on:
+  push:
+    branches: [web-browser]
+    paths:
+      - '.github/workflows/pages-env-test.yml'
+jobs:
+  environment-check:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - name: Confirm Pages environment is available
+        run: echo "github-pages environment accepted"
