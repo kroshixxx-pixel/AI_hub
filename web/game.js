@@ -68,11 +68,11 @@ function setSeason(){winter=!winter;scene.background.set(winter?0x9bb4c2:0x8db8d
 document.querySelector('#season').addEventListener('click',setSeason);
 document.querySelector('#camera').addEventListener('click',()=>{cameraMode=(cameraMode+1)%3;document.querySelector('#camera').textContent=['Камера: сзади','Камера: близко','Камера: капот'][cameraMode];});
 function bindHold(id,down,up){const el=document.getElementById(id);const start=e=>{e.preventDefault();down();el.classList.add('pressed');};const end=e=>{e.preventDefault();up();el.classList.remove('pressed');};el.addEventListener('pointerdown',start);['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,end));}
-bindHold('left',()=>steer=-1,()=>{if(steer<0)steer=0;});
-bindHold('right',()=>steer=1,()=>{if(steer>0)steer=0;});
+bindHold('left',()=>steer=1,()=>{if(steer>0)steer=0;});
+bindHold('right',()=>steer=-1,()=>{if(steer<0)steer=0;});
 bindHold('gas',()=>throttle=1,()=>throttle=0);
 bindHold('brake',()=>braking=true,()=>braking=false);
-addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')steer=-1;if(e.key==='ArrowRight'||e.key==='d')steer=1;if(e.key==='ArrowUp'||e.key==='w')throttle=1;if(e.key==='ArrowDown'||e.key==='s')braking=true;});
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')steer=1;if(e.key==='ArrowRight'||e.key==='d')steer=-1;if(e.key==='ArrowUp'||e.key==='w')throttle=1;if(e.key==='ArrowDown'||e.key==='s')braking=true;});
 addEventListener('keyup',e=>{if(['ArrowLeft','a','ArrowRight','d'].includes(e.key))steer=0;if(['ArrowUp','w'].includes(e.key))throttle=0;if(['ArrowDown','s'].includes(e.key))braking=false;});
 
 const clock=new THREE.Clock();
