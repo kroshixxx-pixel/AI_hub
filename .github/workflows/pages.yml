@@ -1,4 +1,4 @@
-# Redeploys the latest browser game from the web-browser branch.
+# Redeploys the latest browser game from the web-browser branch (road mesh winding fix).
 name: Deploy browser game to GitHub Pages
 on:
   push:
