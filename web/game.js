@@ -269,9 +269,70 @@ addEventListener('keyup',e=>{if(['ArrowLeft','a','ArrowRight','d'].includes(e.ke
 
 const clock=new THREE.Clock();
 let firstFrameRendered=false;
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
- const target=throttle?45:18;speed=THREE.MathUtils.damp(speed,braking?0:target,braking?5:1.4,dt);
- distance+=speed*dt/3600;car.position.z+=speed*dt*.22;const curve=roadCurve(car.position.z);car.position.x=THREE.MathUtils.damp(car.position.x,curve+steer*3.1,2.4,dt);car.rotation.y=THREE.MathUtils.damp(car.rotation.y,-steer*.12,3,dt);
+// Rear-wheel-drive arcade-sim physics: longitudinal force, tire grip, yaw inertia and body weight transfer.
+let lateralOffset=0, yawRate=0, slipAngle=0, steeringAngle=0;
+let bodyRoll=0, bodyPitch=0;
+const wheelbase=2.82;
+const clamp=THREE.MathUtils.clamp;
+const damp=THREE.MathUtils.damp;
+function roadHeading(z){
+ const dz=.5;
+ return Math.atan((roadCurve(z+dz)-roadCurve(z-dz))/(2*dz));
+}
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.035);
+ const v=Math.max(0,speed);
+ const speedRatio=clamp(v/91.7,0,1);
+ // Hellcat-like rear-drive torque: strong launch, broad midrange, then aerodynamic drag.
+ const torqueFade=1-.38*speedRatio*speedRatio;
+ const engineForce=throttle?9.1*torqueFade:0;
+ const aeroDrag=.0034*v*v;
+ const rollingDrag=v>0?.22:0;
+ const surfaceGrip=winter?8.7:11.4;
+ if(braking){
+  speed=Math.max(0,v-14.2*dt);
+ }else{
+  speed=Math.max(0,v+(engineForce-aeroDrag-rollingDrag)*dt);
+  speed=Math.min(speed,91.7);
+ }
+ // Speed-sensitive steering prevents twitchiness at high speed.
+ const maxSteer=.48/(1+v/27);
+ const desiredSteer=steer*maxSteer;
+ steeringAngle=damp(steeringAngle,desiredSteer,7.5,dt);
+ const understeer=clamp((v-24)/85,0,.24);
+ let desiredYawRate=(v/wheelbase)*Math.tan(steeringAngle)*(1-understeer);
+ // Power oversteer: the driven rear axle can rotate the car under throttle,
+ // but tire grip caps the response so it remains recoverable on a phone.
+ const powerSlip=throttle?steer*.105*clamp(v/18,0,1):0;
+ slipAngle=damp(slipAngle,powerSlip,braking?8:3.2,dt);
+ const driftAssist=1+(throttle?Math.abs(steer)*.13:0);
+ const maxYawRate=surfaceGrip/Math.max(v,4);
+ desiredYawRate=clamp(desiredYawRate*driftAssist,-maxYawRate,maxYawRate);
+ yawRate=damp(yawRate,desiredYawRate,braking?5.5:4.2,dt);
+ const oldRoadHeading=roadHeading(car.position.z);
+ let worldHeading=oldRoadHeading+car.rotation.y;
+ worldHeading+=yawRate*dt;
+ // Tire side force naturally settles lateral slip; snow has a longer, looser recovery.
+ const slipRecovery=winter?1.65:3.0;
+ slipAngle=damp(slipAngle,powerSlip,slipRecovery,dt);
+ const travelHeading=worldHeading+slipAngle;
+ const travelSpeed=v;
+ const nextZ=car.position.z+travelSpeed*Math.cos(travelHeading)*dt;
+ const nextWorldX=car.position.x+travelSpeed*Math.sin(travelHeading)*dt;
+ car.position.z=nextZ;
+ lateralOffset=nextWorldX-roadCurve(nextZ);
+ car.position.x=roadCurve(nextZ)+lateralOffset;
+ car.rotation.y=worldHeading-roadHeading(nextZ);
+ // Visible body roll and pitch communicate cornering, acceleration and braking.
+ const lateralG=clamp(yawRate*v/9.81,-1.15,1.15);
+ const targetRoll=clamp(-lateralG*.075,-.095,.095);
+ const targetPitch=clamp((braking?.055:throttle?-.028:0)+((speed-v)*-.001),-.065,.065);
+ bodyRoll=damp(bodyRoll,targetRoll,5.5,dt);
+ bodyPitch=damp(bodyPitch,targetPitch,4.5,dt);
+ car.rotation.z=bodyRoll;
+ car.rotation.x=bodyPitch;
+ distance+=v*dt/1000;
  while(segments.length&&segments[0].position.z+segmentLength<car.position.z-25){scene.remove(segments.shift());}
  let farZ=segments.length?segments[segments.length-1].position.z+segmentLength:car.position.z;
  while(farZ+segmentLength<car.position.z+segmentLength*12){createSegment(farZ);farZ+=segmentLength;}
@@ -280,7 +341,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  else if(cameraMode===1){targetPos=new THREE.Vector3(car.position.x,car.position.y+2.7,car.position.z-5.8);targetLook=new THREE.Vector3(car.position.x,1.2,car.position.z+15);}
  else {targetPos=new THREE.Vector3(car.position.x,car.position.y+1.9,car.position.z+1.3);targetLook=new THREE.Vector3(car.position.x,1.5,car.position.z+25);}
  camera.position.lerp(targetPos,1-Math.exp(-4*dt));camera.lookAt(targetLook);
- document.querySelector('#speed').textContent=Math.round(speed*2.7);document.querySelector('#distance').textContent=distance.toFixed(1)+' km';
+ document.querySelector('#speed').textContent=Math.round(speed*3.6);document.querySelector('#distance').textContent=distance.toFixed(1)+' km';
  renderer.render(scene,camera);
  // Track real imported-model bounds inside the current camera frustum, including portrait viewports.
  if(snowBankTemplate){
