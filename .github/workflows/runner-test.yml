@@ -1,0 +1,12 @@
+name: Check GitHub Actions runner
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/runner-test.yml'
+jobs:
+  runner:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm runner starts
+        run: echo "GitHub Actions runner started successfully"
