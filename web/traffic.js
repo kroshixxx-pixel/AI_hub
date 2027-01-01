@@ -102,11 +102,13 @@ export function initTraffic(api) {
       const sidewalkL=new THREE.Mesh(new THREE.BoxGeometry(2.4,.22,34),concrete);
       sidewalkL.position.set(-7.1,.015,17);junction.add(sidewalkL);
       const sidewalkR=sidewalkL.clone();sidewalkR.position.x=7.1;junction.add(sidewalkR);
-      const crossing=new THREE.Mesh(new THREE.BoxGeometry(27,.035,8),asphalt);
-      crossing.position.set(0,-.045,17);junction.add(crossing);
-      for(let i=0;i<7;i++){
-        const stripe=new THREE.Mesh(new THREE.BoxGeometry(9.6,.035,.32),paint);
-        stripe.position.set(0,.0,13.9+i*.9);junction.add(stripe);
+      if(Math.floor(segment.position.z/34)%3===1){
+        const crossing=new THREE.Mesh(new THREE.BoxGeometry(27,.035,8),asphalt);
+        crossing.position.set(0,-.045,17);junction.add(crossing);
+        for(let i=0;i<7;i++){
+          const stripe=new THREE.Mesh(new THREE.BoxGeometry(9.6,.035,.32),paint);
+          stripe.position.set(0,.0,13.9+i*.9);junction.add(stripe);
+        }
       }
       for(const side of [-1,1]){
         const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,4.3,8),new THREE.MeshStandardMaterial({color:0x353a3d,metalness:.35,roughness:.65}));
@@ -185,6 +187,7 @@ export function initTraffic(api) {
       if(u.life<=0){scene.remove(d);debris.splice(i,1);}
     }
     if(cityMode){
+      decorateCitySegments(true);
       while(cityBlocks.length<22)cityBlocks.push(createCityBlock(pz+rnd(100,650)));
       for(let i=cityBlocks.length-1;i>=0;i--){if(cityBlocks[i].position.z<pz-80){scene.remove(cityBlocks[i]);cityBlocks.splice(i,1);}}
     } else {
