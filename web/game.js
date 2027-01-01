@@ -269,12 +269,15 @@ addEventListener('keyup',e=>{if(['ArrowLeft','a','ArrowRight','d'].includes(e.ke
 
 const clock=new THREE.Clock();
 let firstFrameRendered=false;
-// Four-wheel vehicle dynamics with separate front/rear tire forces.
-// Coordinates: local +X is the car's right side, local +Z is forward.
+// Vehicle dynamics: individual front/rear axle forces, nonlinear tire response,
+// RWD drivetrain, automatic gearbox, load transfer and combined tire grip.
 let lateralOffset=0, yawRate=0, steeringAngle=0, bodyRoll=0, bodyPitch=0;
 let longitudinalVelocity=0, lateralVelocity=0;
+let engineRPM=950, currentGear=1, shiftTimer=0, handbrake=false;
 const wheelbase=2.82, frontAxle=1.25, rearAxle=1.57;
 const vehicleMass=1900, yawInertia=3150, cgHeight=.56;
+const wheelRadius=.365, finalDrive=3.09, drivetrainEfficiency=.86;
+const gearRatios=[3.59,2.19,1.41,1.00,.83,.69,.58];
 const clamp=THREE.MathUtils.clamp;
 const damp=THREE.MathUtils.damp;
 const smoothstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -282,104 +285,124 @@ function roadHeading(z){
  const dz=.5;
  return Math.atan((roadCurve(z+dz)-roadCurve(z-dz))/(2*dz));
 }
+function engineTorque(rpm){
+ const x=clamp(rpm,900,6500);
+ // Broad supercharged V8 torque plateau, tapering towards the rev limiter.
+ return 650+225*Math.exp(-((x-3900)/1750)**2)-Math.max(0,x-5400)*.12;
+}
+function tireForce(slip,stiffness,load,mu){
+ // Smooth Pacejka-style curve: linear near centre, progressively saturating at the limit.
+ const peak=Math.max(1,mu*load);
+ const B=stiffness/(1.30*peak);
+ const x=B*slip;
+ const shaped=Math.sin(1.30*Math.atan(x-.08*(x-Math.atan(x))));
+ return -peak*shaped;
+}
+function limitCombined(fx,fy,load,mu){
+ const limit=Math.max(1,mu*load);
+ const magnitude=Math.hypot(fx,fy);
+ if(magnitude>limit){const scale=limit/magnitude;return [fx*scale,fy*scale];}
+ return [fx,fy];
+}
 function animate(){
  requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.025);
- const oldSpeed=Math.hypot(longitudinalVelocity,lateralVelocity);
- const forwardSpeed=Math.max(0,longitudinalVelocity);
- const onRoad=Math.abs(car.position.x-roadCurve(car.position.z))<roadWidth*.5;
- // Tire-road friction: cold packed snow is deliberately much less grippy than dry asphalt.
- const mu=(winter?.69:1.08)*(onRoad?1:.48);
+ const frameDt=Math.min(clock.getDelta(),.04);
+ const steps=Math.max(1,Math.ceil(frameDt/(1/120)));
+ const dt=frameDt/steps;
+ let longitudinalAcceleration=0, frontLateralForce=0, rearLateralForce=0;
+ let frontSlip=0,rearSlip=0,mu=1,onRoad=true;
+ for(let step=0;step<steps;step++){
+  const forwardSpeed=Math.max(0,longitudinalVelocity);
+  onRoad=Math.abs(car.position.x-roadCurve(car.position.z))<roadWidth*.5;
+  // Winter road is grippy enough for fast driving, while snow shoulders are much looser.
+  mu=(winter?.91:1.12)*(onRoad?1:.48);
+  const gravity=9.81;
+  const staticFront=vehicleMass*gravity*rearAxle/wheelbase;
+  const staticRear=vehicleMass*gravity*frontAxle/wheelbase;
+  const speedSteerFactor=1-.53*smoothstep(18,72,forwardSpeed);
+  const maxRoadWheelAngle=.535*speedSteerFactor;
+  steeringAngle=damp(steeringAngle,-steer*maxRoadWheelAngle,steer?7.5:10,dt);
+  // Automatic 7-speed gearbox with a short torque interruption on upshifts.
+  const ratio=gearRatios[currentGear-1];
+  const wheelRPM=forwardSpeed/wheelRadius*60/(2*Math.PI);
+  const coupledRPM=wheelRPM*ratio*finalDrive;
+  engineRPM=damp(engineRPM,Math.max(900,coupledRPM),4.5,dt);
+  shiftTimer=Math.max(0,shiftTimer-dt);
+  if(shiftTimer===0&&engineRPM>6250&&currentGear<gearRatios.length){
+   currentGear++;shiftTimer=.19;engineRPM=4700;
+  }else if(shiftTimer===0&&engineRPM<2350&&currentGear>1&&throttle<.2){
+   currentGear--;shiftTimer=.14;engineRPM= Math.max(1800,coupledRPM);
+  }
+  const activeRatio=gearRatios[currentGear-1];
+  const torque=engineTorque(engineRPM);
+  const wheelForce=torque*activeRatio*finalDrive*drivetrainEfficiency/wheelRadius;
+  const powerLimit=525000/Math.max(forwardSpeed,5);
+  const requestedDrive=throttle?Math.min(wheelForce,powerLimit)*throttle:0;
+  const aeroForce=.5*1.225*0.36*2.25*forwardSpeed*forwardSpeed;
+  const rollingForce=forwardSpeed>.1?vehicleMass*.012*gravity:0;
+  const brakeDemand=braking?vehicleMass*9.8*(winter?.92:1):0;
+  const handbrakeDemand=handbrake?vehicleMass*gravity*1.35:0;
+  // Dynamic axle loads from acceleration/braking.
+  const preliminaryAx=(requestedDrive-brakeDemand-aeroForce-rollingForce)/vehicleMass;
+  const frontLoad=Math.max(vehicleMass*gravity*.1,staticFront-vehicleMass*preliminaryAx*cgHeight/wheelbase);
+  const rearLoad=Math.max(vehicleMass*gravity*.1,staticRear+vehicleMass*preliminaryAx*cgHeight/wheelbase);
+  const vx=Math.max(forwardSpeed,1.2);
+  frontSlip=Math.atan2(lateralVelocity+frontAxle*yawRate,vx)-steeringAngle;
+  rearSlip=Math.atan2(lateralVelocity-rearAxle*yawRate,vx);
+  const frontStiffness=105000*(.78+.22*clamp(frontLoad/(staticFront||1),.5,1.6));
+  const rearStiffness=112000*(.78+.22*clamp(rearLoad/(staticRear||1),.5,1.6));
+  const speedFactor=smoothstep(1.5,7,forwardSpeed);
+  frontLateralForce=tireForce(frontSlip,frontStiffness,frontLoad,mu)*speedFactor;
+  rearLateralForce=tireForce(rearSlip,rearStiffness,rearLoad,mu*(handbrake?.42:1))*speedFactor;
+  // Rear-wheel drive: rear tires spend the same friction budget on propulsion and cornering.
+  let rearFx=requestedDrive;
+  if(handbrake)rearFx=Math.min(rearFx,Math.max(0,mu*rearLoad*.18));
+  let frontFx=0;
+  if(braking){
+   frontFx=-brakeDemand*.68;
+   rearFx-=brakeDemand*.32;
+  }
+  if(handbrake)rearFx-=handbrakeDemand;
+  [frontFx,frontLateralForce]=limitCombined(frontFx,frontLateralForce,frontLoad,mu);
+  [rearFx,rearLateralForce]=limitCombined(rearFx,rearLateralForce,rearLoad,mu*(handbrake?.42:1));
+  const cosSteer=Math.cos(steeringAngle),sinSteer=Math.sin(steeringAngle);
+  const totalFx=frontFx*cosSteer-frontLateralForce*sinSteer+rearFx-aeroForce-rollingForce;
+  const totalFy=frontFx*sinSteer+frontLateralForce*cosSteer+rearLateralForce;
+  longitudinalAcceleration=totalFx/vehicleMass+yawRate*lateralVelocity;
+  const lateralAcceleration=totalFy/vehicleMass-yawRate*longitudinalVelocity;
+  const yawAcceleration=(frontAxle*(frontLateralForce*cosSteer+frontFx*sinSteer)-rearAxle*rearLateralForce)/yawInertia;
+  longitudinalVelocity=Math.max(0,longitudinalVelocity+longitudinalAcceleration*dt);
+  lateralVelocity+=lateralAcceleration*dt;
+  yawRate+=yawAcceleration*dt;
+  // Realistic self-aligning damping without an artificial steering-angle-to-yaw shortcut.
+  yawRate*=Math.exp(-.62*dt);
+  lateralVelocity*=Math.exp(-.035*dt);
+  if(longitudinalVelocity<.35&&!throttle){lateralVelocity*=Math.exp(-7*dt);yawRate*=Math.exp(-3*dt);}
+  lateralVelocity=clamp(lateralVelocity,-Math.max(1.5,forwardSpeed*.82),Math.max(1.5,forwardSpeed*.82));
+  let worldHeading=roadHeading(car.position.z)+car.rotation.y;
+  worldHeading+=yawRate*dt;
+  const worldVx=longitudinalVelocity*Math.sin(worldHeading)+lateralVelocity*Math.cos(worldHeading);
+  const worldVz=longitudinalVelocity*Math.cos(worldHeading)-lateralVelocity*Math.sin(worldHeading);
+  car.position.x+=worldVx*dt;
+  car.position.z+=worldVz*dt;
+  car.rotation.y=worldHeading-roadHeading(car.position.z);
+ }
+ lateralOffset=car.position.x-roadCurve(car.position.z);
  const gravity=9.81;
- const staticFront=vehicleMass*gravity*rearAxle/wheelbase;
- const staticRear=vehicleMass*gravity*frontAxle/wheelbase;
- // Progressive steering rack: quick at parking speeds, calmer at high speed.
- const speedSteerFactor=1-.58*smoothstep(12,65,forwardSpeed);
- const maxRoadWheelAngle=.49*speedSteerFactor;
- const targetSteer=-steer*maxRoadWheelAngle;
- steeringAngle=damp(steeringAngle,targetSteer,steer?5.8:8.5,dt);
- // Rear-drive engine: strong low/mid-range torque, power-limited at speed.
- const powerWatts=475000;
- const engineForce=throttle?Math.min(15800,powerWatts/Math.max(forwardSpeed,8))*throttle:0;
- const aeroAcceleration=.000235*forwardSpeed*forwardSpeed;
- const rollingAcceleration=forwardSpeed>.05?.095:0;
- // Estimate longitudinal acceleration before transferring axle loads.
- let longitudinalAcceleration=engineForce/vehicleMass-aeroAcceleration-rollingAcceleration;
- let brakeAcceleration=0;
- if(braking&&forwardSpeed>.001){
-  brakeAcceleration=Math.min(13.2*mu/1.08,forwardSpeed/Math.max(dt,.001));
-  longitudinalAcceleration=-brakeAcceleration;
- }
- // Longitudinal load transfer changes the front/rear grip balance.
- const frontLoad=Math.max(vehicleMass*gravity*.12,staticFront-vehicleMass*longitudinalAcceleration*cgHeight/wheelbase);
- const rearLoad=Math.max(vehicleMass*gravity*.12,staticRear+vehicleMass*longitudinalAcceleration*cgHeight/wheelbase);
- const lowSpeed=Math.max(forwardSpeed,2.5);
- // Slip angles at each axle include yaw velocity at the axle centres.
- const frontSlip=Math.atan2(lateralVelocity+frontAxle*yawRate,lowSpeed)-steeringAngle;
- const rearSlip=Math.atan2(lateralVelocity-rearAxle*yawRate,lowSpeed);
- // Cornering stiffness and a saturating tire curve: forces build progressively, then plateau.
- const frontStiffness=82000*(.72+.28*clamp(frontLoad/(staticFront||1),.5,1.5));
- const rearStiffness=90000*(.72+.28*clamp(rearLoad/(staticRear||1),.5,1.5));
- const tireCurve=(slip,stiffness,load)=>{
-  const raw=-stiffness*Math.tan(slip);
-  const limit=mu*load;
-  return limit*Math.tanh(raw/Math.max(limit,1));
- };
- const tireActivity=smoothstep(1,5,forwardSpeed);
- let frontLateralForce=tireCurve(frontSlip,frontStiffness,frontLoad)*tireActivity;
- let rearLateralForce=tireCurve(rearSlip,rearStiffness,rearLoad)*tireActivity;
- // Rear tires share their friction budget between cornering and engine torque.
- const rearLongitudinalForce=Math.min(engineForce,Math.sqrt(Math.max(0,(mu*rearLoad)**2-rearLateralForce**2)));
- const frontLongitudinalForce=0;
- // Combined tire forces create the actual yaw moment; no scripted steering rotation.
- const yawAcceleration=(frontAxle*frontLateralForce-rearAxle*rearLateralForce)/yawInertia;
- yawRate+=yawAcceleration*dt;
- // Small mechanical damping prevents endless oscillation without erasing a genuine slide.
- yawRate*=Math.exp(-.42*dt);
- // Integrate speed with engine, tire braking, drag and rolling resistance.
- if(braking){
-  longitudinalVelocity=Math.max(0,forwardSpeed-brakeAcceleration*dt);
- }else{
-  longitudinalVelocity=Math.max(0,forwardSpeed+(rearLongitudinalForce/vehicleMass-aeroAcceleration-rollingAcceleration)*dt);
- }
- // Lateral acceleration follows the sum of axle tire forces.
- const lateralAcceleration=(frontLateralForce+rearLateralForce)/vehicleMass-yawRate*longitudinalVelocity;
- lateralVelocity+=lateralAcceleration*dt;
- // At a standstill, tire forces must not make the car creep sideways.
- if(longitudinalVelocity<.25&&!throttle)lateralVelocity*=Math.exp(-5*dt);
- lateralVelocity=clamp(lateralVelocity,-Math.max(2,forwardSpeed*.72),Math.max(2,forwardSpeed*.72));
- // Integrate the vehicle's world heading and convert body-frame velocity to world coordinates.
- let worldHeading=roadHeading(car.position.z)+car.rotation.y;
- worldHeading+=yawRate*dt;
- const worldVx=longitudinalVelocity*Math.sin(worldHeading)+lateralVelocity*Math.cos(worldHeading);
- const worldVz=longitudinalVelocity*Math.cos(worldHeading)-lateralVelocity*Math.sin(worldHeading);
- const nextZ=car.position.z+worldVz*dt;
- const nextX=car.position.x+worldVx*dt;
- car.position.set(nextX,0,nextZ);
- lateralOffset=nextX-roadCurve(nextZ);
- car.rotation.y=worldHeading-roadHeading(nextZ);
- // Chassis weight transfer: body roll/pitch are damped responses to measured acceleration.
  const lateralG=(frontLateralForce+rearLateralForce)/vehicleMass/gravity;
- const targetRoll=clamp(-lateralG*.105,-.115,.115);
- const targetPitch=clamp(-longitudinalAcceleration*.006,-.075,.075);
- bodyRoll=damp(bodyRoll,targetRoll,4.8,dt);
- bodyPitch=damp(bodyPitch,targetPitch,4.2,dt);
+ bodyRoll=damp(bodyRoll,clamp(-lateralG*.13,-.14,.14),5.2,frameDt);
+ bodyPitch=damp(bodyPitch,clamp(-longitudinalAcceleration*.007,-.085,.085),4.8,frameDt);
  car.rotation.z=bodyRoll;
  car.rotation.x=bodyPitch;
  const currentSpeed=Math.hypot(longitudinalVelocity,lateralVelocity);
  speed=currentSpeed;
- distance+=currentSpeed*dt/1000;
- // Publish live physics telemetry for repeatable browser-side checks.
+ distance+=currentSpeed*frameDt/1000;
  window.__vehiclePhysics={
-  model:'four-wheel bicycle dynamics',
-  speedKmh:currentSpeed*3.6,
-  lateralSpeed:lateralVelocity,
-  yawRate,
-  steeringAngle,
-  frontSlip,rearSlip,
-  frontLateralForce,rearLateralForce,
-  friction:mu,
-  surface:onRoad?'road':'offroad'
+  model:'nonlinear four-wheel tire + RWD drivetrain',
+  speedKmh:currentSpeed*3.6,lateralSpeed:lateralVelocity,yawRate,
+  steeringAngle,frontSlip,rearSlip,frontLateralForce,rearLateralForce,
+  friction:mu,surface:onRoad?'road':'offroad',gear:currentGear,
+  engineRPM:Math.round(engineRPM),handbrake
  };
  while(segments.length&&segments[0].position.z+segmentLength<car.position.z-25){scene.remove(segments.shift());}
  let farZ=segments.length?segments[segments.length-1].position.z+segmentLength:car.position.z;
