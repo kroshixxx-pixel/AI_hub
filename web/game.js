@@ -157,8 +157,8 @@ function createSegment(z){
    group.add(Math.random()>.25?makeTree(x,zz,0.75+Math.random()*.8):makeRock(x,zz,1+Math.random()*2));
   }
   if(winter){
-   // Continuous raised snow berm with a rounded, uneven crest.
-   makeSnowBank(group,z,side);
+   // Imported GLB snowbank model is added when its asynchronous load completes.
+   addSnowBankModel(group,z,side);
   } }
  // Dashed center line follows the same curve as the asphalt.
  for(let zz=1;zz<segmentLength;zz+=12){
