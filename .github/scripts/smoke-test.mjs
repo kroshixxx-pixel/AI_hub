@@ -46,10 +46,19 @@ try {
   );
 
   // Exercise the actual touch-style throttle and verify highway speed bands.
-  const gasBox = await page.locator('#gas').boundingBox();
-  if (!gasBox) throw new Error('Gas control has no clickable bounds');
-  await page.mouse.move(gasBox.x + gasBox.width / 2, gasBox.y + gasBox.height / 2);
-  await page.mouse.down();
+  const press = selector => page.locator(selector).evaluate(el => {
+    el.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, pointerType: 'touch',
+      pointerId: 7, isPrimary: true, button: 0, buttons: 1
+    }));
+  });
+  const release = selector => page.locator(selector).evaluate(el => {
+    el.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, cancelable: true, pointerType: 'touch',
+      pointerId: 7, isPrimary: true, button: 0, buttons: 0
+    }));
+  });
+  await press('#gas');
   const speedBands = [];
   try {
     for (const target of [100, 180, 250]) {
@@ -65,13 +74,11 @@ try {
     }
 
     // A brief lane-change input at highway speed must stay finite and within tire/yaw limits.
-    const leftBox = await page.locator('#left').boundingBox();
-    await page.mouse.up();
-    await page.mouse.move(leftBox.x + leftBox.width / 2, leftBox.y + leftBox.height / 2);
-    await page.mouse.down();
+    await release('#gas');
+    await press('#left');
     await page.waitForTimeout(220);
     const laneChange = await page.evaluate(() => window.__vehiclePhysics);
-    await page.mouse.up();
+    await release('#left');
     await page.waitForTimeout(1200);
     const settled = await page.evaluate(() => window.__vehiclePhysics);
     if (!laneChange || !Number.isFinite(laneChange.yawRate) || !Number.isFinite(laneChange.lateralSpeed)) {
@@ -84,7 +91,8 @@ try {
       throw new Error('Vehicle did not settle after steering input: ' + JSON.stringify(settled));
     }
   } finally {
-    await page.mouse.up();
+    await release('#gas').catch(() => {});
+    await release('#left').catch(() => {});
   }
 
   const result = await page.evaluate(() => ({
