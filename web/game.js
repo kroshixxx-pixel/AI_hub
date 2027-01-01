@@ -18,17 +18,50 @@ renderer.toneMappingExposure=1.05;
 scene.add(new THREE.HemisphereLight(0xdcecff,0x59634a,2.0));
 const sun=new THREE.DirectionalLight(0xffedcf,2.2);sun.position.set(-35,55,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 
+function makeSnowTexture(){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#d9e2e7';ctx.fillRect(0,0,512,512);
+ const image=ctx.getImageData(0,0,512,512),data=image.data;
+ for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+  const i=(y*512+x)*4;
+  const n=(Math.random()-.5)*23+Math.sin(x*.035+y*.018)*3+Math.sin(y*.052-x*.014)*2;
+  data[i]=Math.max(0,Math.min(255,218+n));
+  data[i+1]=Math.max(0,Math.min(255,229+n));
+  data[i+2]=Math.max(0,Math.min(255,235+n));
+  data[i+3]=255;
+ }
+ ctx.putImageData(image,0,0);
+ for(let i=0;i<1050;i++){
+  const x=Math.random()*512,y=Math.random()*512,r=.4+Math.random()*2.2;
+  ctx.fillStyle=Math.random()>.5?'rgba(255,255,255,.22)':'rgba(111,137,151,.12)';
+  ctx.beginPath();ctx.ellipse(x,y,r*1.8,r,Math.random()*Math.PI,0,Math.PI*2);ctx.fill();
+ }
+ for(let i=0;i<34;i++){
+  const x=Math.random()*512,y=Math.random()*512;
+  const g=ctx.createRadialGradient(x,y,2,x,y,18+Math.random()*30);
+  g.addColorStop(0,'rgba(118,145,158,.12)');g.addColorStop(1,'rgba(118,145,158,0)');
+  ctx.fillStyle=g;ctx.fillRect(x-55,y-55,110,110);
+ }
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.repeat.set(7,4);texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ return texture;
+}
+const snowTexture=makeSnowTexture();
 const mats={
  road:new THREE.MeshStandardMaterial({color:0x303438,roughness:.96}),
  line:new THREE.MeshStandardMaterial({color:0xe6e1ca,roughness:.8}),
  grass:new THREE.MeshStandardMaterial({color:0x687d4d,roughness:1}),
- snow:new THREE.MeshStandardMaterial({color:0xe2e8eb,roughness:1}),
+ snow:new THREE.MeshStandardMaterial({color:0xffffff,map:snowTexture,roughness:1}),
  trunk:new THREE.MeshStandardMaterial({color:0x51402c}),
  leaf:new THREE.MeshStandardMaterial({color:0x31543a,roughness:1}),
  rock:new THREE.MeshStandardMaterial({color:0x777d7d,roughness:1}),
  car:new THREE.MeshStandardMaterial({color:0x9e1720,metalness:.72,roughness:.28}),
  glass:new THREE.MeshStandardMaterial({color:0x172b32,metalness:.25,roughness:.15})
 };
+const snowDriftMaterials=[0xdce6eb,0xe8eef1,0xcbd9e0].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
 const roadWidth=10, segmentLength=34, segments=[];
 let winter=true, cameraMode=0, speed=0, distance=0, steer=0, throttle=0, braking=false;
 const car=new THREE.Group();scene.add(car);
@@ -68,6 +101,12 @@ function createSegment(z){
    const zz=segmentLength*(i+.3)/4;
    const x=side*(12+Math.random()*15);
    group.add(Math.random()>.25?makeTree(x,zz,0.75+Math.random()*.8):makeRock(x,zz,1+Math.random()*2));
+   if(winter&&Math.random()>.35){
+    const drift=new THREE.Mesh(new THREE.SphereGeometry(1,9,6),snowDriftMaterials[Math.floor(Math.random()*snowDriftMaterials.length)]);
+    drift.position.set(side*(roadWidth/2+1.1+Math.random()*2.5),-.02,zz+(Math.random()-.5)*3);
+    drift.scale.set(1.1+Math.random()*2.4,.16+Math.random()*.2,.65+Math.random()*1.4);
+    drift.rotation.y=Math.random()*Math.PI;drift.receiveShadow=true;group.add(drift);
+   }
   }
  }
  // Dashed center line follows the same curve as the asphalt.
