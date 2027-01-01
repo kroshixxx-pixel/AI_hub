@@ -1,2 +1,4 @@
 Deploy uploaded snowbank GLB with preserved proportions, closer roadside placement, and portrait camera-frustum visibility test.
 Snowbank placement adjustment: sink 0.22m; align native long axis to road Z.
+
+Snowbank correction: bury 0.22m below roadside snow surface and rotate each segment to local road tangent.
