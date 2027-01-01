@@ -6,3 +6,5 @@ Snowbank correction: bury 0.22m below roadside snow surface and rotate each segm
 Continuous berm deployment: 5 overlapping 8m GLB sections per 34m segment, aligned to local road tangent.
 
 Vehicle physics update: rear-wheel-drive acceleration, braking, speed-sensitive steering, tire grip, yaw inertia, controlled power oversteer, and body weight transfer.
+
+Cache-bust game.js module URL so browsers load the updated physics instead of a cached module.
