@@ -39,3 +39,11 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Install browser test
+        run: |
+          npm install --no-save playwright@1.58.0
+          npx playwright install chromium
+      - name: Verify Hellcat loads in Chromium
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node .github/scripts/smoke-test.mjs "$SITE_URL"
