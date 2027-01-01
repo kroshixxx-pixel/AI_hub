@@ -1,3 +1,1 @@
-Deploy the current web-browser branch assets.
-
-Use the user-provided snowbank-v2-lod0.glb model for all roadside snowbanks; remove procedural snowbank substitutes.
+Deploy imported snowbank GLB with required MeshoptDecoder and assert real model instances in Chromium.
