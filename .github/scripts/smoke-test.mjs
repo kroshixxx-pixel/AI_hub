@@ -33,17 +33,27 @@ try {
     { timeout: 90000 }
   );
 
+  await page.waitForFunction(
+    () => window.__snowbankDebug?.status === 'loaded' && window.__snowbankDebug.instanceCount >= 2,
+    null,
+    { timeout: 60000 }
+  );
+
   const result = await page.evaluate(() => ({
     message: document.querySelector('#loading')?.textContent,
     canvas: !!document.querySelector('#scene'),
     canvasWidth: document.querySelector('#scene')?.width,
     canvasHeight: document.querySelector('#scene')?.height,
     speedDisplay: !!document.querySelector('#speed'),
-    controls: ['left', 'right', 'gas', 'brake'].every(id => !!document.getElementById(id))
+    controls: ['left', 'right', 'gas', 'brake'].every(id => !!document.getElementById(id)),
+    snowbank: window.__snowbankDebug
   }));
 
   if (!result.canvas || !result.controls || !result.canvasWidth || !result.canvasHeight) {
     throw new Error('Game UI or WebGL canvas did not initialize correctly');
+  }
+  if (result.snowbank?.status !== 'loaded' || result.snowbank.meshCount < 1 || result.snowbank.instanceCount < 2) {
+    throw new Error('Imported snowbank GLB did not create visible scene instances: ' + JSON.stringify(result.snowbank));
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
   if (failed.length) throw new Error('Failed network requests: ' + JSON.stringify(failed));
