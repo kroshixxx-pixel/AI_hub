@@ -264,8 +264,9 @@ bindHold('left',()=>steer=1,()=>{if(steer>0)steer=0;});
 bindHold('right',()=>steer=-1,()=>{if(steer<0)steer=0;});
 bindHold('gas',()=>throttle=1,()=>throttle=0);
 bindHold('brake',()=>braking=true,()=>braking=false);
-addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')steer=1;if(e.key==='ArrowRight'||e.key==='d')steer=-1;if(e.key==='ArrowUp'||e.key==='w')throttle=1;if(e.key==='ArrowDown'||e.key==='s')braking=true;});
-addEventListener('keyup',e=>{if(['ArrowLeft','a','ArrowRight','d'].includes(e.key))steer=0;if(['ArrowUp','w'].includes(e.key))throttle=0;if(['ArrowDown','s'].includes(e.key))braking=false;});
+bindHold('handbrake',()=>handbrake=true,()=>handbrake=false);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')steer=1;if(e.key==='ArrowRight'||e.key==='d')steer=-1;if(e.key==='ArrowUp'||e.key==='w')throttle=1;if(e.key==='ArrowDown'||e.key==='s')braking=true;if(e.code==='Space')handbrake=true;});
+addEventListener('keyup',e=>{if(['ArrowLeft','a','ArrowRight','d'].includes(e.key))steer=0;if(['ArrowUp','w'].includes(e.key))throttle=0;if(['ArrowDown','s'].includes(e.key))braking=false;if(e.code==='Space')handbrake=false;});
 
 const clock=new THREE.Clock();
 let firstFrameRendered=false;
