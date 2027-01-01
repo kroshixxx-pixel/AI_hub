@@ -80,8 +80,8 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  const target=throttle?45:18;speed=THREE.MathUtils.damp(speed,braking?0:target,braking?5:1.4,dt);
  distance+=speed*dt/3600;car.position.z+=speed*dt*.22;const curve=roadCurve(car.position.z);car.position.x=THREE.MathUtils.damp(car.position.x,curve+steer*3.1,2.4,dt);car.rotation.y=THREE.MathUtils.damp(car.rotation.y,-steer*.12,3,dt);
  while(segments.length&&segments[0].position.z+segmentLength<car.position.z-25){scene.remove(segments.shift());}
- const farZ=segments.length?segments[segments.length-1].position.z+segmentLength:car.position.z;
- while(farZ+segmentLength<car.position.z+segmentLength*12){createSegment(farZ);}
+ let farZ=segments.length?segments[segments.length-1].position.z+segmentLength:car.position.z;
+ while(farZ+segmentLength<car.position.z+segmentLength*12){createSegment(farZ);farZ+=segmentLength;}
  let targetPos,targetLook;
  if(cameraMode===0){targetPos=new THREE.Vector3(car.position.x,car.position.y+4.4,car.position.z-9.5);targetLook=new THREE.Vector3(car.position.x,1.1,car.position.z+12);}
  else if(cameraMode===1){targetPos=new THREE.Vector3(car.position.x,car.position.y+2.7,car.position.z-5.8);targetLook=new THREE.Vector3(car.position.x,1.2,car.position.z+15);}
