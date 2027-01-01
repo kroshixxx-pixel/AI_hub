@@ -54,13 +54,49 @@ function createSegment(z){
 }
 for(let i=0;i<12;i++)createSegment(i*segmentLength);
 function loadHellcat(){
- const loader=new FBXLoader();
- loader.load('./Assets/Resources/Vehicles/FINAL_MODEL_Hellcat15.fbx',obj=>{
-  const box=new THREE.Box3().setFromObject(obj);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
-  const scale=4.7/Math.max(size.x,size.z);obj.scale.setScalar(scale);obj.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);
-  obj.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;if(n.material){const mats=Array.isArray(n.material)?n.material:[n.material];mats.forEach(m=>{if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;});}}});
-  placeholder.visible=false;car.add(obj);document.querySelector('#loading').textContent='Dodge Challenger загружен';setTimeout(()=>document.querySelector('#loading').style.display='none',1700);
- },undefined,err=>{console.warn('FBX unavailable; showing temporary car body',err);document.querySelector('#loading').textContent='Демо-модель автомобиля';setTimeout(()=>document.querySelector('#loading').style.display='none',1800);});
+ const file='Resources/Vehicles/FINAL_MODEL_Hellcat15.fbx';
+ const candidates=[
+  {url:'./Assets/'+file,base:'./Assets/'},
+  {url:'../Assets/'+file,base:'../Assets/'}
+ ];
+ const loading=document.querySelector('#loading');
+ const tryLoad=(index)=>{
+  if(index>=candidates.length){
+   console.error('Hellcat FBX could not be loaded from either expected project location.');
+   loading.textContent='Не удалось загрузить Hellcat: проверьте папку Assets';
+   return;
+  }
+  const candidate=candidates[index];
+  const loader=new FBXLoader();
+  loader.setResourcePath(candidate.base);
+  loader.load(candidate.url,obj=>{
+   const box=new THREE.Box3().setFromObject(obj);
+   const size=box.getSize(new THREE.Vector3());
+   const center=box.getCenter(new THREE.Vector3());
+   const scale=4.7/Math.max(size.x,size.z);
+   obj.scale.setScalar(scale);
+   obj.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);
+   obj.traverse(n=>{
+    if(n.isMesh){
+     n.castShadow=true;
+     n.receiveShadow=true;
+     if(n.material){
+      const materials=Array.isArray(n.material)?n.material:[n.material];
+      materials.forEach(m=>{if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;});
+     }
+    }
+   });
+   placeholder.visible=false;
+   car.add(obj);
+   loading.textContent='Dodge Challenger Hellcat загружен';
+   setTimeout(()=>loading.style.display='none',1700);
+  },undefined,err=>{
+   console.warn('Hellcat load attempt failed:',candidate.url,err);
+   tryLoad(index+1);
+  });
+ };
+ loading.textContent='Загрузка Dodge Challenger Hellcat…';
+ tryLoad(0);
 }
 loadHellcat();
 
