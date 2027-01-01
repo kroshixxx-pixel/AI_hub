@@ -269,16 +269,17 @@ addEventListener('keyup',e=>{if(['ArrowLeft','a','ArrowRight','d'].includes(e.ke
 
 const clock=new THREE.Clock();
 let firstFrameRendered=false;
-// Vehicle dynamics: a stable, speed-sensitive 2-axle tire model.
-// The front and rear tires generate lateral forces independently. This gives the
-// car believable mass, turn-in delay, understeer and momentum without arcade snapping.
+// Highway-focused vehicle dynamics: two axle tire forces, load transfer,
+// aerodynamic stability and a speed-sensitive steering rack.
 let lateralOffset=0, yawRate=0, steeringAngle=0, bodyRoll=0, bodyPitch=0;
 let longitudinalVelocity=0, lateralVelocity=0;
+let filteredFrontSlip=0, filteredRearSlip=0;
 const wheelbase=2.82;
 const frontAxle=1.22;
 const rearAxle=wheelbase-frontAxle;
 const vehicleMass=1900;
-const yawInertia=3150;
+const yawInertia=3250;
+const centerOfMassHeight=.52;
 const gravity=9.81;
 const clamp=THREE.MathUtils.clamp;
 const damp=THREE.MathUtils.damp;
@@ -298,48 +299,74 @@ function animate(){
  for(let step=0;step<steps;step++){
   const vx=longitudinalVelocity;
   const onRoad=Math.abs(car.position.x-roadCurve(car.position.z))<roadWidth*.5;
-  surfaceGrip=onRoad?1:.68;
-  // Power, brakes and drag act on the car's actual forward velocity.
-  const driveAcceleration=throttle?7.6*throttle:0;
-  const brakeAcceleration=braking?17.0:0;
-  const rollingDrag=.19*vx;
-  const aerodynamicDrag=.0045*vx*vx;
+  surfaceGrip=onRoad?1.02:.70;
+  const speed=Math.max(vx,.25);
+
+  // A real road-car drag curve: rolling resistance is small and nearly constant;
+  // aerodynamic drag rises with speed squared. This allows genuine 60–300 km/h use.
+  const driveFade=1-.48*smoothstep(45,83,speed);
+  const driveAcceleration=throttle?7.8*driveFade*throttle:0;
+  const brakeAcceleration=braking?13.2:0;
+  const rollingDrag=.16;
+  const aerodynamicDrag=.00055*vx*vx;
   longitudinalAcceleration=driveAcceleration-brakeAcceleration-rollingDrag-aerodynamicDrag;
   longitudinalVelocity=clamp(vx+longitudinalAcceleration*dt,0,83.3);
-  const speed=Math.max(longitudinalVelocity,.25);
-  // Steering lock falls with speed, as in a real road car.
-  const highSpeedFade=.64*smoothstep(12,58,speed);
-  const maxSteeringAngle=.49*(1-highSpeedFade);
-  steeringAngle=damp(steeringAngle,-steer*maxSteeringAngle,steer?5.2:7.0,dt);
+
+  // The steering rack progressively reduces road-wheel angle with speed.
+  // At highway speeds full digital input cannot demand a low-speed parking lock.
+  const maxSteeringAngle=.052+.438*Math.exp(-speed/15.0);
+  steeringAngle=damp(steeringAngle,-steer*maxSteeringAngle,steer?8.0:6.2,dt);
+
   if(speed>1.0){
-   // Longitudinal load transfer changes the normal force on each axle.
-   const frontLoad=clamp(vehicleMass*gravity*.54-vehicleMass*longitudinalAcceleration*.55/wheelbase,vehicleMass*gravity*.30,vehicleMass*gravity*.72);
-   const rearLoad=vehicleMass*gravity-frontLoad;
-   const combinedUse=clamp(Math.abs(longitudinalAcceleration)/(surfaceGrip*gravity),0,.88);
-   const lateralGripFactor=Math.sqrt(1-combinedUse*combinedUse);
-   const frontLimit=frontLoad*surfaceGrip*lateralGripFactor;
-   const rearLimit=rearLoad*surfaceGrip*lateralGripFactor;
-   // Slip angles are measured separately at the front and rear axles.
+   const downforce=.13*speed*speed;
+   const totalNormalLoad=vehicleMass*gravity+downforce;
+   const frontStaticShare=.535;
+   const frontLoad=clamp(totalNormalLoad*frontStaticShare
+      -vehicleMass*longitudinalAcceleration*centerOfMassHeight/wheelbase
+      -downforce*.035,
+      totalNormalLoad*.30,totalNormalLoad*.72);
+   const rearLoad=Math.max(totalNormalLoad-frontLoad,totalNormalLoad*.28);
+
+   // Longitudinal tire use is split by axle (rear drive, front-biased braking),
+   // leaving the correct part of the friction circle available for cornering.
+   const frontLongUse=braking?brakeAcceleration*.62:0;
+   const rearLongUse=driveAcceleration+(braking?brakeAcceleration*.38:0);
+   const frontFriction=Math.sqrt(Math.max(.12,1-Math.pow(frontLongUse/(surfaceGrip*gravity),2)));
+   const rearFriction=Math.sqrt(Math.max(.12,1-Math.pow(rearLongUse/(surfaceGrip*gravity),2)));
+   const frontLimit=frontLoad*surfaceGrip*frontFriction;
+   const rearLimit=rearLoad*surfaceGrip*rearFriction;
+
    const frontSlip=Math.atan2(lateralVelocity+frontAxle*yawRate,speed)-steeringAngle;
    const rearSlip=Math.atan2(lateralVelocity-rearAxle*yawRate,speed);
-   const frontStiffness=79000*(frontLoad/(vehicleMass*gravity*.54));
-   const rearStiffness=90000*(rearLoad/(vehicleMass*gravity*.46));
-   const frontForce=-frontLimit*Math.tanh(frontStiffness*frontSlip/Math.max(frontLimit,1));
-   const rearForce=-rearLimit*Math.tanh(rearStiffness*rearSlip/Math.max(rearLimit,1));
+   // Tire relaxation length prevents instantaneous force spikes when changing lanes.
+   const tireResponse=speed/3.8;
+   filteredFrontSlip=damp(filteredFrontSlip,frontSlip,tireResponse,dt);
+   filteredRearSlip=damp(filteredRearSlip,rearSlip,tireResponse,dt);
+   const frontStiffness=82000*(frontLoad/(vehicleMass*gravity*.535));
+   const rearStiffness=93000*(rearLoad/(vehicleMass*gravity*.465));
+   let frontForce=-frontLimit*Math.tanh(frontStiffness*filteredFrontSlip/Math.max(frontLimit,1));
+   let rearForce=-rearLimit*Math.tanh(rearStiffness*filteredRearSlip/Math.max(rearLimit,1));
+
+   // Mild load sensitivity and yaw damping keep fast lane changes composed,
+   // without pinning the car to its heading or manufacturing a drift.
+   const loadSensitivity=1-.035*Math.min(Math.abs(lateralAcceleration)/gravity,1.5);
+   frontForce*=loadSensitivity;
+   rearForce*=loadSensitivity;
    lateralAcceleration=(frontForce+rearForce)/vehicleMass;
-   const yawAcceleration=(frontAxle*frontForce-rearAxle*rearForce)/yawInertia;
-   // Integrate the body sideslip and yaw inertia instead of forcing the car to point
-   // exactly where it travels. The rear axle remains strongly planted under normal use.
+   const yawAcceleration=(frontAxle*frontForce-rearAxle*rearForce)/yawInertia
+      -yawRate*(.025+.0009*speed);
    lateralVelocity+=(lateralAcceleration-speed*yawRate)*dt;
    yawRate+=yawAcceleration*dt;
-   lateralVelocity=clamp(lateralVelocity,-speed*.32,speed*.32);
-   yawRate=clamp(yawRate,-1.35,1.35);
+   lateralVelocity=clamp(lateralVelocity,-speed*.10,speed*.10);
+   yawRate=clamp(yawRate,-1.15,1.15);
   }else{
-   lateralVelocity=damp(lateralVelocity,0,5,dt);
-   yawRate=damp(yawRate,0,5,dt);
+   lateralVelocity=damp(lateralVelocity,0,5.5,dt);
+   yawRate=damp(yawRate,0,5.5,dt);
+   filteredFrontSlip=damp(filteredFrontSlip,0,8,dt);
+   filteredRearSlip=damp(filteredRearSlip,0,8,dt);
    lateralAcceleration=0;
   }
-  // Convert forward and sideways body velocity into world-space movement.
+
   const oldZ=car.position.z;
   const heading=roadHeading(oldZ)+car.rotation.y;
   car.position.x+=(longitudinalVelocity*Math.sin(heading)+lateralVelocity*Math.cos(heading))*dt;
@@ -348,20 +375,22 @@ function animate(){
   car.rotation.y+=yawRate*dt-(newRoadHeading-roadHeading(oldZ));
  }
  lateralOffset=car.position.x-roadCurve(car.position.z);
- bodyRoll=damp(bodyRoll,clamp(-lateralAcceleration*.010,-.085,.085),4.8,frameDt);
- bodyPitch=damp(bodyPitch,clamp(-longitudinalAcceleration*.0045,-.045,.055),5.5,frameDt);
+ bodyRoll=damp(bodyRoll,clamp(-lateralAcceleration*.0045,-.035,.035),5.2,frameDt);
+ bodyPitch=damp(bodyPitch,clamp(-longitudinalAcceleration*.0025,-.025,.030),5.8,frameDt);
  car.rotation.z=bodyRoll;
  car.rotation.x=bodyPitch;
  const currentSpeed=longitudinalVelocity;
  speed=currentSpeed;
  distance+=currentSpeed*frameDt/1000;
  window.__vehiclePhysics={
-  model:'two-axle tire-force dynamics',
+  model:'highway two-axle tire dynamics + aero downforce',
   speedKmh:currentSpeed*3.6,
   lateralSpeed:lateralVelocity,
   yawRate,
   steeringAngle,
   lateralAcceleration,
+  frontSlip:filteredFrontSlip,
+  rearSlip:filteredRearSlip,
   friction:surfaceGrip,
   surface:Math.abs(lateralOffset)<roadWidth*.5?'road':'offroad'
  };
