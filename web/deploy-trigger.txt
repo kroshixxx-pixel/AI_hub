@@ -13,3 +13,4 @@ Vehicle dynamics overhaul: front/rear tire-force model, load transfer, rear-driv
 Browser cache key: hellcat-tire-physics-v3-20270101.
 Hellcat nonlinear tire and RWD drivetrain handling v4
 Hellcat physics syntax correction v5
+Stable high-grip Hellcat handling and handbrake removal v6
