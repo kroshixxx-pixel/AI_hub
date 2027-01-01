@@ -88,6 +88,40 @@ export function initTraffic(api) {
     window.__vehiclePhysics && (window.__vehiclePhysics.collisionImpact=Math.round(impact));
     if(api.onImpact)api.onImpact(impact);
   }
+  function decorateCitySegments(enabled) {
+    const segments=window.__roadSegments||[];
+    for(const segment of segments){
+      segment.traverse(node=>{if(node.userData.roadsideNature)node.visible=!enabled;});
+      const existing=segment.getObjectByName('cityJunction');
+      if(!enabled){if(existing)segment.remove(existing);continue;}
+      if(existing)continue;
+      const junction=new THREE.Group();junction.name='cityJunction';
+      const asphalt=new THREE.MeshStandardMaterial({color:0x292e32,roughness:.94});
+      const concrete=new THREE.MeshStandardMaterial({color:0x9a9a92,roughness:1});
+      const paint=new THREE.MeshStandardMaterial({color:0xe9e5d9,roughness:.8});
+      const sidewalkL=new THREE.Mesh(new THREE.BoxGeometry(2.4,.22,34),concrete);
+      sidewalkL.position.set(-7.1,.015,17);junction.add(sidewalkL);
+      const sidewalkR=sidewalkL.clone();sidewalkR.position.x=7.1;junction.add(sidewalkR);
+      const crossing=new THREE.Mesh(new THREE.BoxGeometry(27,.035,8),asphalt);
+      crossing.position.set(0,-.045,17);junction.add(crossing);
+      for(let i=0;i<7;i++){
+        const stripe=new THREE.Mesh(new THREE.BoxGeometry(9.6,.035,.32),paint);
+        stripe.position.set(0,.0,13.9+i*.9);junction.add(stripe);
+      }
+      for(const side of [-1,1]){
+        const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,4.3,8),new THREE.MeshStandardMaterial({color:0x353a3d,metalness:.35,roughness:.65}));
+        pole.position.set(side*7.8,2.15,16.5);junction.add(pole);
+        const head=new THREE.Mesh(new THREE.BoxGeometry(.42,1.05,.38),new THREE.MeshStandardMaterial({color:0x202326,roughness:.6}));
+        head.position.set(side*7.8,4.65,16.5);junction.add(head);
+        for(let lamp=0;lamp<3;lamp++){
+          const bulb=new THREE.Mesh(new THREE.SphereGeometry(.12,8,8),new THREE.MeshBasicMaterial({color:[0xe53935,0xe6b83f,0x43c46b][lamp]}));
+          bulb.position.set(side*7.8,4.95-lamp*.3,16.29);junction.add(bulb);
+        }
+      }
+      segment.add(junction);
+    }
+    window.__cityMode=enabled;
+  }
   function createCityBlock(z) {
     const group=new THREE.Group(); group.userData.city=true; group.position.z=z;
     const side= Math.random()>.5?1:-1, x=side*rnd(12,23);
@@ -179,6 +213,7 @@ export function initTraffic(api) {
   function bind(id,fn){document.getElementById(id)?.addEventListener('click',fn);}
   bind('environment',()=>{
     cityMode=!cityMode;
+    decorateCitySegments(cityMode);
     document.getElementById('environment').textContent=cityMode?'Среда: город':'Среда: трасса';
     announce(cityMode?'CITY TRAFFIC':'COUNTRYSIDE HIGHWAY');
   });
@@ -187,6 +222,7 @@ export function initTraffic(api) {
     document.getElementById('pause').textContent=paused?'ПРОДОЛЖИТЬ':'ПАУЗА';
     announce(paused?'PAUSED':'RESUMED');
   });
+  window.__cityMode=false;
   window.__trafficDebug={status:'waiting-for-car',count:0,score:0};
   setInterval(()=>{window.__trafficDebug={status:source?'active':'waiting-for-car',count:cars.length,score,damage:Math.round(damage)};},500);
   initModel(); tick();
