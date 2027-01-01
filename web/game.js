@@ -412,7 +412,7 @@ function animate(){
  if(cameraMode===0){targetPos=new THREE.Vector3(car.position.x,car.position.y+4.4,car.position.z-9.5);targetLook=new THREE.Vector3(car.position.x,1.1,car.position.z+12);}
  else if(cameraMode===1){targetPos=new THREE.Vector3(car.position.x,car.position.y+2.7,car.position.z-5.8);targetLook=new THREE.Vector3(car.position.x,1.2,car.position.z+15);}
  else {targetPos=new THREE.Vector3(car.position.x,car.position.y+1.9,car.position.z+1.3);targetLook=new THREE.Vector3(car.position.x,1.5,car.position.z+25);}
- camera.position.lerp(targetPos,1-Math.exp(-4*dt));camera.lookAt(targetLook);
+ camera.position.lerp(targetPos,1-Math.exp(-4*frameDt));camera.lookAt(targetLook);
  document.querySelector('#speed').textContent=Math.round(currentSpeed*3.6);document.querySelector('#distance').textContent=distance.toFixed(1)+' km';
  renderer.render(scene,camera);
  if(snowBankTemplate){
