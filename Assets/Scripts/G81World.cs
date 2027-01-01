@@ -67,21 +67,23 @@ public class G81World : MonoBehaviour
         player = new GameObject("G81 Player Vehicle").transform;
         player.position = new Vector3(0f, .65f, 8f);
 
-        // Place the licensed FBX at:
-        // Assets/Resources/Vehicles/BMW_M3_Touring_G81.fbx
-        // Unity imports it as a GameObject that Resources.Load can instantiate.
-        GameObject vehicleAsset = Resources.Load<GameObject>("Vehicles/BMW_M3_Touring_G81");
+        // FBX location: Assets/Resources/Vehicles/FINAL_MODEL_Hellcat15.fbx
+        // Textures are stored under Assets/Resources/Vehicles/Textures/.
+        GameObject vehicleAsset = Resources.Load<GameObject>("Vehicles/FINAL_MODEL_Hellcat15");
         if (vehicleAsset != null)
         {
             var model = Instantiate(vehicleAsset, player);
-            model.name = "BMW M3 Touring G81";
+            model.name = "Dodge Challenger SRT Hellcat 2015";
             FitVehicleModel(model.transform);
-            Debug.Log("G81 vehicle model loaded from Resources/Vehicles/BMW_M3_Touring_G81.");
+
+            int rendererCount = model.GetComponentsInChildren<Renderer>(true).Length;
+            Debug.Log("Hellcat FBX loaded. Renderer count: " + rendererCount +
+                      ". Check the Unity Console for any missing-material warnings.");
             return;
         }
 
         CreateTemporaryVehiclePlaceholder();
-        Debug.LogWarning("BMW G81 model not found. Add BMW_M3_Touring_G81.fbx to Assets/Resources/Vehicles/ to replace the temporary block.");
+        Debug.LogWarning("Hellcat FBX not found. Expected Assets/Resources/Vehicles/FINAL_MODEL_Hellcat15.fbx.");
     }
 
     private void FitVehicleModel(Transform modelRoot)
