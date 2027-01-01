@@ -1,1 +1,1 @@
-Deploy imported snowbank GLB with required MeshoptDecoder and assert real model instances in Chromium.
+Deploy uploaded snowbank GLB with Meshopt geometry decoder and KTX2/Basis texture transcoder; browser test requires actual imported model instances.
