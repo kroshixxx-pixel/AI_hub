@@ -84,8 +84,8 @@ function makeSnowClump(x,z,scale=1){
  geometry.computeVertexNormals();
  const material=snowDriftMaterials[Math.floor(Math.random()*snowDriftMaterials.length)];
  const mesh=new THREE.Mesh(geometry,material);
- mesh.position.set(x,.04,z);
- mesh.scale.set((1.1+Math.random()*1.5)*scale,(.42+Math.random()*.42)*scale,(1.2+Math.random()*1.7)*scale);
+ mesh.position.set(x,.12,z);
+ mesh.scale.set((1.7+Math.random()*1.5)*scale,(.85+Math.random()*.75)*scale,(1.8+Math.random()*1.8)*scale);
  mesh.rotation.y=Math.random()*Math.PI;
  mesh.castShadow=true;mesh.receiveShadow=true;
  return mesh;
@@ -120,21 +120,17 @@ function createSegment(z){
    group.add(Math.random()>.25?makeTree(x,zz,0.75+Math.random()*.8):makeRock(x,zz,1+Math.random()*2));
   }
   if(winter){
-   // Several overlapping, uneven snow mounds form visible piled-up banks.
-   const bankZ=[3,11,20,29];
-   bankZ.forEach((bankPos)=>{
-    if(Math.random()>.12){
-     const bankX=side*(6.8+Math.random()*5.8);
-     const bankScale=.9+Math.random()*.9;
-     group.add(makeSnowClump(bankX,bankPos+(Math.random()-.5)*2,bankScale));
-     if(Math.random()>.2){
-      group.add(makeSnowClump(bankX+side*(.8+Math.random()*1.1),bankPos+(Math.random()-.5)*2,bankScale*.72));
-     }
-     if(Math.random()>.55){
-      group.add(makeSnowClump(bankX-side*(.7+Math.random()),bankPos+(Math.random()-.5)*2,bankScale*.62));
-     }
+   // Dense, tall, overlapping banks sit directly beside both road shoulders.
+   // Repeated large mounds overlap across segment boundaries into continuous drifts.
+   for(let bankPos=-1;bankPos<segmentLength+2;bankPos+=4.8){
+    const bankX=side*(7.1+Math.random()*1.15);
+    const bankScale=1.35+Math.random()*.75;
+    group.add(makeSnowClump(bankX,bankPos+(Math.random()-.5)*1.8,bankScale));
+    group.add(makeSnowClump(bankX+side*(.9+Math.random()*.7),bankPos+1.1+(Math.random()-.5)*1.8,bankScale*.82));
+    if(Math.random()>.35){
+     group.add(makeSnowClump(bankX-side*(.6+Math.random()*.5),bankPos-1.2+(Math.random()-.5),bankScale*.72));
     }
-   });
+   }
   }
   }
  }
