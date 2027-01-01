@@ -20,3 +20,5 @@ Browser cache key: beamng-style-dynamics-v7-20270101.
 
 Highway handling v8: calibrated steering lock for 60–300 km/h, corrected rolling/aerodynamic drag, axle-specific friction circle, tire relaxation, and aerodynamic downforce.
 Browser cache key: highway-physics-v8-20270101.
+
+Browser verification v8: accelerate through 100/180/250 km/h, perform a high-speed lane-change input, and assert finite/stable tire and yaw values.
