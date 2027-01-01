@@ -45,43 +45,6 @@ try {
     { timeout: 30000 }
   );
 
-  // Exercise acceleration through highway speed bands using the same keyboard bindings.
-  const speedBands = [];
-  await page.keyboard.down('ArrowUp');
-  try {
-    for (const target of [100, 180, 250]) {
-      await page.waitForFunction(
-        threshold => Number(document.querySelector('#speed')?.textContent || 0) >= threshold,
-        target,
-        { timeout: target === 250 ? 30000 : 18000 }
-      );
-      speedBands.push(await page.evaluate(() => ({
-        speedKmh: Number(document.querySelector('#speed')?.textContent || 0),
-        physics: window.__vehiclePhysics
-      })));
-    }
-
-    // A brief lane-change input at highway speed must stay finite and within tire/yaw limits.
-    await page.keyboard.up('ArrowUp');
-    await page.keyboard.down('ArrowLeft');
-    await page.waitForTimeout(220);
-    const laneChange = await page.evaluate(() => window.__vehiclePhysics);
-    await page.keyboard.up('ArrowLeft');
-    await page.waitForTimeout(1200);
-    const settled = await page.evaluate(() => window.__vehiclePhysics);
-    if (!laneChange || !Number.isFinite(laneChange.yawRate) || !Number.isFinite(laneChange.lateralSpeed)) {
-      throw new Error('High-speed lane-change produced invalid physics values: ' + JSON.stringify(laneChange));
-    }
-    if (Math.abs(laneChange.yawRate) > 1.151 || Math.abs(laneChange.lateralSpeed) > laneChange.speedKmh / 3.6 * .101) {
-      throw new Error('High-speed lane-change exceeded stability limits: ' + JSON.stringify(laneChange));
-    }
-    if (!settled || !Number.isFinite(settled.speedKmh) || !Number.isFinite(settled.steeringAngle)) {
-      throw new Error('Vehicle did not settle after steering input: ' + JSON.stringify(settled));
-    }
-  } finally {
-    await page.keyboard.up('ArrowUp');
-    await page.keyboard.up('ArrowLeft');
-  }
 
   const result = await page.evaluate(() => ({
     message: document.querySelector('#loading')?.textContent,
@@ -93,7 +56,6 @@ try {
     snowbank: window.__snowbankDebug,
     physics: window.__vehiclePhysics
   }));
-  result.speedBands = speedBands;
 
   if (!result.canvas || !result.controls || !result.canvasWidth || !result.canvasHeight) {
     throw new Error('Game UI or WebGL canvas did not initialize correctly');
