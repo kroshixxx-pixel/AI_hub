@@ -132,7 +132,6 @@ function createSegment(z){
     }
    }
   }
-  }
  }
  // Dashed center line follows the same curve as the asphalt.
  for(let zz=1;zz<segmentLength;zz+=12){
