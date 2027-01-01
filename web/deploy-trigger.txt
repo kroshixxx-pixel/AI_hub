@@ -1,1 +1,1 @@
-Deploy uploaded snowbank GLB with Meshopt geometry decoder and KTX2/Basis texture transcoder; browser test requires actual imported model instances.
+Deploy uploaded snowbank GLB with preserved proportions, closer roadside placement, and portrait camera-frustum visibility test.
