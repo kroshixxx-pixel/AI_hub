@@ -3,7 +3,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { initTraffic } from './traffic.js?v=traffic-crash-city-v1';
+import { initTraffic } from './traffic.js?v=traffic-crash-city-v3';
 
 const canvas=document.querySelector('#scene');
 // Never let the loading badge depend on WebGL rendering or external model downloads.
@@ -301,8 +301,10 @@ function animate(){
  let surfaceGrip=1;
  for(let step=0;step<steps;step++){
   const vx=longitudinalVelocity;
-  const onRoad=Math.abs(car.position.x-roadCurve(car.position.z))<roadWidth*.5;
-  surfaceGrip=onRoad?1.02:.70;
+  const roadOffsetBeforeStep=car.position.x-roadCurve(car.position.z);
+  const shoulderBlend=smoothstep(3.65,5.05,Math.abs(roadOffsetBeforeStep));
+  // Grip falls progressively on the snowy shoulder instead of switching abruptly.
+  surfaceGrip=THREE.MathUtils.lerp(1.04,.43,shoulderBlend);
   const speed=Math.max(vx,.25);
 
   // A real road-car drag curve: rolling resistance is small and nearly constant;
@@ -360,8 +362,16 @@ function animate(){
       -yawRate*(.025+.0009*speed);
    lateralVelocity+=(lateralAcceleration-speed*yawRate)*dt;
    yawRate+=yawAcceleration*dt;
-   lateralVelocity=clamp(lateralVelocity,-speed*.10,speed*.10);
-   yawRate=clamp(yawRate,-1.15,1.15);
+   // The road edge behaves like a soft snow berm: it resists leaving the asphalt
+   // and damps lateral velocity without steering the car back to lane centre.
+   const shoulderExcess=Math.max(0,Math.abs(roadOffsetBeforeStep)-3.72);
+   if(shoulderExcess>0){
+    const shoulderAcceleration=-Math.sign(roadOffsetBeforeStep)*Math.min(17,shoulderExcess*15)-lateralVelocity*1.8;
+    lateralVelocity+=shoulderAcceleration*dt;
+    lateralAcceleration+=shoulderAcceleration;
+   }
+   lateralVelocity=clamp(lateralVelocity,-speed*.085,speed*.085);
+   yawRate=clamp(yawRate,-.95,.95);
   }else{
    lateralVelocity=damp(lateralVelocity,0,5.5,dt);
    yawRate=damp(yawRate,0,5.5,dt);
@@ -374,6 +384,16 @@ function animate(){
   const heading=roadHeading(oldZ)+car.rotation.y;
   car.position.x+=(longitudinalVelocity*Math.sin(heading)+lateralVelocity*Math.cos(heading))*dt;
   car.position.z+=(longitudinalVelocity*Math.cos(heading)-lateralVelocity*Math.sin(heading))*dt;
+  // Keep the whole vehicle on the drivable shoulder envelope. The snowbank is
+  // scenery, not an invisible runway; crossing its inner edge costs speed.
+  const roadOffsetAfterStep=car.position.x-roadCurve(car.position.z);
+  const safeCenterOffset=4.72;
+  if(Math.abs(roadOffsetAfterStep)>safeCenterOffset){
+   car.position.x=roadCurve(car.position.z)+Math.sign(roadOffsetAfterStep)*safeCenterOffset;
+   lateralVelocity*=.18;
+   yawRate*=.72;
+   longitudinalVelocity*=.985;
+  }
   const newRoadHeading=roadHeading(car.position.z);
   car.rotation.y+=yawRate*dt-(newRoadHeading-roadHeading(oldZ));
  }
@@ -400,11 +420,26 @@ function animate(){
  while(segments.length&&segments[0].position.z+segmentLength<car.position.z-25){scene.remove(segments.shift());}
  let farZ=segments.length?segments[segments.length-1].position.z+segmentLength:car.position.z;
  while(farZ+segmentLength<car.position.z+segmentLength*12){createSegment(farZ);farZ+=segmentLength;}
+ const worldHeading=roadHeading(car.position.z)+car.rotation.y;
+ const forwardX=Math.sin(worldHeading),forwardZ=Math.cos(worldHeading);
  let targetPos,targetLook;
- if(cameraMode===0){targetPos=new THREE.Vector3(car.position.x,car.position.y+4.4,car.position.z-9.5);targetLook=new THREE.Vector3(car.position.x,1.1,car.position.z+12);}
- else if(cameraMode===1){targetPos=new THREE.Vector3(car.position.x,car.position.y+2.7,car.position.z-5.8);targetLook=new THREE.Vector3(car.position.x,1.2,car.position.z+15);}
- else {targetPos=new THREE.Vector3(car.position.x,car.position.y+1.9,car.position.z+1.3);targetLook=new THREE.Vector3(car.position.x,1.5,car.position.z+25);}
- camera.position.lerp(targetPos,1-Math.exp(-4*frameDt));camera.lookAt(targetLook);
+ if(cameraMode===0){
+  const followDistance=9.8+Math.min(currentSpeed*.035,2.2);
+  targetPos=new THREE.Vector3(car.position.x-forwardX*followDistance,Math.max(3.6,car.position.y+4.5),car.position.z-forwardZ*followDistance);
+  targetLook=new THREE.Vector3(car.position.x+forwardX*(13+currentSpeed*.08),1.05,car.position.z+forwardZ*(13+currentSpeed*.08));
+ }else if(cameraMode===1){
+  targetPos=new THREE.Vector3(car.position.x-forwardX*5.8,Math.max(2.5,car.position.y+2.8),car.position.z-forwardZ*5.8);
+  targetLook=new THREE.Vector3(car.position.x+forwardX*15,1.15,car.position.z+forwardZ*15);
+ }else{
+  targetPos=new THREE.Vector3(car.position.x+forwardX*1.35,Math.max(1.65,car.position.y+1.9),car.position.z+forwardZ*1.35);
+  targetLook=new THREE.Vector3(car.position.x+forwardX*28,1.35,car.position.z+forwardZ*28);
+ }
+ const cameraFollowRate=currentSpeed>35?12:8.5;
+ camera.position.lerp(targetPos,1-Math.exp(-cameraFollowRate*frameDt));
+ // Prevent a low camera from clipping through the asphalt at the edge of a crest.
+ camera.position.y=Math.max(camera.position.y,1.25);
+ camera.lookAt(targetLook);
+ window.__cameraDebug={x:camera.position.x,y:camera.position.y,z:camera.position.z,heading:worldHeading,mode:cameraMode};
  document.querySelector('#speed').textContent=Math.round(currentSpeed*3.6);document.querySelector('#distance').textContent=distance.toFixed(1)+' km';
  renderer.render(scene,camera);
  if(snowBankTemplate){
