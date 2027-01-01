@@ -13,7 +13,7 @@ export function initTraffic(api) {
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function announce(text, points=0) {
     const now=performance.now(); if(now-lastNotice<650 && points===0)return;
-    lastNotice=now; score+=points;
+    lastNotice=now; score+=points; const scoreHud=document.querySelector('#score'); if(scoreHud)scoreHud.textContent=score+' PTS';
     notice.textContent = text + (points ? '  +' + points : '');
     notice.classList.add('event');
     clearTimeout(announce.timer);
@@ -77,6 +77,7 @@ export function initTraffic(api) {
     const impact=relative*1.1+Math.max(0,36-distance*5);
     damage=clamp(damage+impact*.65,0,100);
     window.__vehicleDamage={percent:Math.round(damage),lastImpact:Math.round(impact),state:damage>70?'HEAVY':damage>30?'DAMAGED':'MINOR'};
+    const damageHud=document.querySelector('#damage'); if(damageHud)damageHud.textContent=Math.round(damage)+'% DAMAGE';
     announce(damage>65?'MAJOR COLLISION · VEHICLE DAMAGED':'COLLISION · BODY DAMAGE',0);
     addDebris(player.position,impact); smoke(player.position);
     deformPlayer(impact);
