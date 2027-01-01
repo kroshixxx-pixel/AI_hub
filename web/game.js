@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const canvas=document.querySelector('#scene');
 const scene=new THREE.Scene();
@@ -73,48 +74,40 @@ car.position.set(0,0,5);
 
 function roadCurve(z){return Math.sin(z*.0042)*15+Math.sin(z*.0013)*8;}
 function makeTree(x,z,scale=1){const group=new THREE.Group();group.position.set(x,0,z);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mats.trunk);trunk.position.y=1.05*scale;trunk.castShadow=true;group.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.17)*scale,2.3*scale,7),mats.leaf);crown.position.y=(2.3+i*.55)*scale;crown.castShadow=true;group.add(crown);}return group;}
-function makeSnowBank(group,segmentZ,side){
- // A lumpy berm: broad snow shoulders, uneven crests and blue-grey shaded faces.
- const positions=[],colors=[],indices=[];
- const profile=[[-3.1,.025],[-2.65,.12],[-2.1,.34],[-1.55,.62],[-1.0,.83],[-.45,.96],[.1,1],[.65,.91],[1.2,.72],[1.8,.43],[2.4,.17],[2.9,.035]];
- const steps=96,row=profile.length,base=roadCurve(segmentZ);
- const shadow=new THREE.Color(0x91a8b7),mid=new THREE.Color(0xd0dce2),sun=new THREE.Color(0xf5f7f5);
- for(let i=0;i<=steps;i++){
-  const z=segmentLength*i/steps,worldZ=segmentZ+z;
-  const curve=roadCurve(worldZ)-base;
-  const wave=Math.sin(worldZ*.105+side)*.5+Math.sin(worldZ*.31+1.7)*.22+Math.sin(worldZ*.047)*.28;
-  const peakA=Math.pow(Math.max(0,Math.sin(worldZ*.17+side*.8)),5);
-  const peakB=Math.pow(Math.max(0,Math.sin(worldZ*.071+2.1)),7);
-  const height=1.05+wave*.48+peakA*1.25+peakB*.75;
-  const width=1+Math.sin(worldZ*.13+side)*.12;
-  const crestShift=Math.sin(worldZ*.14+side*2)*.48;
-  for(let j=0;j<row;j++){
-   const [rawOffset,factor]=profile[j];
-   const offset=(rawOffset*width+crestShift);
-   const irregular=1+Math.sin(worldZ*.42+j*1.7)*.045;
-   const h=Math.max(.015,factor*height*irregular);
-   positions.push(curve+side*(8.25+offset),h,z);
-   const shade=THREE.MathUtils.clamp(.18+factor*.8+Math.sin(worldZ*.19+j*.7)*.07,0,1);
-   const col=shadow.clone().lerp(mid,Math.min(1,shade*1.15));
-   if(shade>.58) col.lerp(sun,(shade-.58)*.82);
-   const cool=0.96+Math.sin(worldZ*.11+j)*.035;
-   col.multiplyScalar(cool);
-   colors.push(col.r,col.g,col.b);
+let snowBankTemplate=null;
+const snowBankLoader=new GLTFLoader();
+snowBankLoader.load('./snowbank-v2-lod0.glb',gltf=>{
+ snowBankTemplate=gltf.scene;
+ snowBankTemplate.updateMatrixWorld(true);
+ // Add the imported model to segments that were created before the file finished loading.
+ segments.forEach(segment=>{
+  for(const side of [-1,1]) addSnowBankModel(segment,segment.position.z,side);
+ });
+},undefined,error=>console.error('Snowbank GLB failed to load:',error));
+function addSnowBankModel(group,segmentZ,side){
+ if(!snowBankTemplate)return;
+ const bank=snowBankTemplate.clone(true);
+ bank.rotation.y=0;
+ let bounds=new THREE.Box3().setFromObject(bank);
+ const size=bounds.getSize(new THREE.Vector3());
+ // Most roadside assets are authored along X; turn their longest horizontal axis to the road direction.
+ if(size.x>size.z) bank.rotation.y=Math.PI/2;
+ bank.updateMatrixWorld(true);
+ bounds.setFromObject(bank);
+ const dimensions=bounds.getSize(new THREE.Vector3());
+ const center=bounds.getCenter(new THREE.Vector3());
+ bank.position.sub(center);
+ bank.scale.set(6.2/Math.max(.001,dimensions.x),2.65/Math.max(.001,dimensions.y),segmentLength/Math.max(.001,dimensions.z));
+ bank.position.set(side*8.35,1.28,segmentLength/2);
+ bank.traverse(node=>{
+  if(node.isMesh){
+   node.castShadow=true;node.receiveShadow=true;
+   if(node.material){
+    const materials=Array.isArray(node.material)?node.material:[node.material];
+    materials.forEach(material=>{material.side=THREE.DoubleSide;material.needsUpdate=true;});
+   }
   }
- }
- for(let i=0;i<steps;i++){
-  for(let j=0;j<row-1;j++){
-   const a=i*row+j,b=a+row;
-   indices.push(a,b,a+1,a+1,b,b+1);
-  }
- }
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- geometry.setIndex(indices);geometry.computeVertexNormals();
- const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide});
- const bank=new THREE.Mesh(geometry,material);
- bank.position.y=-.12;bank.castShadow=true;bank.receiveShadow=true;
+ });
  group.add(bank);
 }
 function makeSnowClump(x,z,scale=1){
