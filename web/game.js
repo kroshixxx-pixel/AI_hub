@@ -86,9 +86,24 @@ snowBankLoader.load('./snowbank-v2-lod0.glb',gltf=>{
  segments.forEach(segment=>{
   for(const side of [-1,1]) addSnowBankModel(segment,segment.position.z,side);
  });
-},undefined,error=>console.error('Snowbank GLB failed to load:',error));
+},undefined,error=>{console.error('Snowbank GLB failed to load; using procedural snowbanks:',error);segments.forEach(segment=>{for(const side of [-1,1])addSnowBankModel(segment,segment.position.z,side);});});
 function addSnowBankModel(group,segmentZ,side){
- if(!snowBankTemplate)return;
+ const fallbackKey='snowBankFallback'+(side<0?'Left':'Right');
+ const oldFallback=group.getObjectByName(fallbackKey);
+ if(snowBankTemplate){
+  if(oldFallback)group.remove(oldFallback);
+ }else{
+  if(oldFallback)return;
+  // Procedural roadside snow ridge remains visible even if the external GLB cannot load.
+  const fallback=new THREE.Group();
+  fallback.name=fallbackKey;
+  for(let i=0;i<10;i++){
+   const mound=makeSnowClump(side*(8.25+Math.random()*.65),2+i*3.25,0.85+Math.random()*.55);
+   fallback.add(mound);
+  }
+  group.add(fallback);
+  return;
+ }
  const bank=snowBankTemplate.clone(true);
  bank.rotation.y=0;
  let bounds=new THREE.Box3().setFromObject(bank);
