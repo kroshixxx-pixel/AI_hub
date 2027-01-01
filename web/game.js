@@ -74,19 +74,34 @@ car.position.set(0,0,5);
 function roadCurve(z){return Math.sin(z*.0042)*15+Math.sin(z*.0013)*8;}
 function makeTree(x,z,scale=1){const group=new THREE.Group();group.position.set(x,0,z);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mats.trunk);trunk.position.y=1.05*scale;trunk.castShadow=true;group.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.17)*scale,2.3*scale,7),mats.leaf);crown.position.y=(2.3+i*.55)*scale;crown.castShadow=true;group.add(crown);}return group;}
 function makeSnowBank(group,segmentZ,side){
- const positions=[],indices=[];
- const profile=[[-2.2,.03],[-1.55,.38],[-.85,1.02],[-.15,1.48],[.55,1.36],[1.3,.78],[2.05,.18],[2.35,.03]];
- const steps=34;
- const base=roadCurve(segmentZ);
+ // A lumpy berm: broad snow shoulders, uneven crests and blue-grey shaded faces.
+ const positions=[],colors=[],indices=[];
+ const profile=[[-3.1,.025],[-2.65,.12],[-2.1,.34],[-1.55,.62],[-1.0,.83],[-.45,.96],[.1,1],[.65,.91],[1.2,.72],[1.8,.43],[2.4,.17],[2.9,.035]];
+ const steps=96,row=profile.length,base=roadCurve(segmentZ);
+ const shadow=new THREE.Color(0x91a8b7),mid=new THREE.Color(0xd0dce2),sun=new THREE.Color(0xf5f7f5);
  for(let i=0;i<=steps;i++){
-  const z=segmentLength*i/steps;
-  const curve=roadCurve(segmentZ+z)-base;
-  const drift= Math.sin((segmentZ+z)*.19)*.22;
-  for(const [offset,height] of profile){
-   positions.push(curve+side*(7.25+offset+drift),height,z);
+  const z=segmentLength*i/steps,worldZ=segmentZ+z;
+  const curve=roadCurve(worldZ)-base;
+  const wave=Math.sin(worldZ*.105+side)*.5+Math.sin(worldZ*.31+1.7)*.22+Math.sin(worldZ*.047)*.28;
+  const peakA=Math.pow(Math.max(0,Math.sin(worldZ*.17+side*.8)),5);
+  const peakB=Math.pow(Math.max(0,Math.sin(worldZ*.071+2.1)),7);
+  const height=1.05+wave*.48+peakA*1.25+peakB*.75;
+  const width=1+Math.sin(worldZ*.13+side)*.12;
+  const crestShift=Math.sin(worldZ*.14+side*2)*.48;
+  for(let j=0;j<row;j++){
+   const [rawOffset,factor]=profile[j];
+   const offset=(rawOffset*width+crestShift);
+   const irregular=1+Math.sin(worldZ*.42+j*1.7)*.045;
+   const h=Math.max(.015,factor*height*irregular);
+   positions.push(curve+side*(8.25+offset),h,z);
+   const shade=THREE.MathUtils.clamp(.18+factor*.8+Math.sin(worldZ*.19+j*.7)*.07,0,1);
+   const col=shadow.clone().lerp(mid,Math.min(1,shade*1.15));
+   if(shade>.58) col.lerp(sun,(shade-.58)*.82);
+   const cool=0.96+Math.sin(worldZ*.11+j)*.035;
+   col.multiplyScalar(cool);
+   colors.push(col.r,col.g,col.b);
   }
  }
- const row=profile.length;
  for(let i=0;i<steps;i++){
   for(let j=0;j<row-1;j++){
    const a=i*row+j,b=a+row;
@@ -95,8 +110,9 @@ function makeSnowBank(group,segmentZ,side){
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
  geometry.setIndex(indices);geometry.computeVertexNormals();
- const material=new THREE.MeshStandardMaterial({color:0xe6edf0,roughness:1,side:THREE.DoubleSide});
+ const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide});
  const bank=new THREE.Mesh(geometry,material);
  bank.position.y=-.12;bank.castShadow=true;bank.receiveShadow=true;
  group.add(bank);
