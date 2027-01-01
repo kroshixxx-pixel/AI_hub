@@ -88,19 +88,22 @@ snowBankLoader.load('./snowbank-v2-lod0.glb',gltf=>{
  });
 },undefined,error=>{console.error('Snowbank GLB failed to load; using procedural snowbanks:',error);segments.forEach(segment=>{for(const side of [-1,1])addSnowBankModel(segment,segment.position.z,side);});});
 function addSnowBankModel(group,segmentZ,side){
- // Use guaranteed visible procedural banks; the imported GLB is deliberately not allowed to replace them.
- const fallbackKey='snowBankFallback'+(side<0?'Left':'Right');
- if(group.getObjectByName(fallbackKey))return;
- const fallback=new THREE.Group();
- fallback.name=fallbackKey;
- const bankMaterial=snowDriftMaterials[1];
+ // Keep the banks close to the asphalt so they remain inside the camera view on portrait phones.
+ const bankName='visibleSnowBank'+(side<0?'Left':'Right');
+ if(group.getObjectByName(bankName))return;
+ const bank=new THREE.Group();
+ bank.name=bankName;
  for(let i=0;i<12;i++){
-  const mound=makeSnowClump(side*(7.35+Math.random()*.35),1.5+i*2.8,1.15+Math.random()*.35);
-  mound.material=bankMaterial;
-  mound.scale.set(mound.scale.x*1.35,mound.scale.y*1.2,mound.scale.z*1.25);
-  fallback.add(mound);
+  const z=1.2+i*2.8;
+  const mound=makeSnowClump(0,z,.92+Math.random()*.18);
+  mound.position.set(side*(6.65+Math.random()*.18),.43,z);
+  mound.scale.set(1.35+Math.random()*.28,.78+Math.random()*.18,1.9+Math.random()*.32);
+  mound.material=snowDriftMaterials[1];
+  mound.castShadow=true;
+  mound.receiveShadow=true;
+  bank.add(mound);
  }
- group.add(fallback);
+ group.add(bank);
 }
 function addProceduralSnowBank(group,side){
  // Keep snowbanks visible even if the external GLB is slow or unavailable.
