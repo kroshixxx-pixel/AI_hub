@@ -8,3 +8,5 @@ Snowbank fallback: 738c32110d97e002edab264df9f45ff21345ccbd
 Snowbank visibility fallback: c96ae0b0ff75f5c3a99ed6f319d21fb4615c34b4
 
 Snowbank visibility fix 64f5ff6959777b12bcf9e70c6f081142bc40aab3
+
+Snowbanks moved into mobile camera view: 616554b93353340d0aedee213391bac46374632d
