@@ -73,6 +73,23 @@ car.position.set(0,0,5);
 
 function roadCurve(z){return Math.sin(z*.0042)*15+Math.sin(z*.0013)*8;}
 function makeTree(x,z,scale=1){const group=new THREE.Group();group.position.set(x,0,z);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mats.trunk);trunk.position.y=1.05*scale;trunk.castShadow=true;group.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.17)*scale,2.3*scale,7),mats.leaf);crown.position.y=(2.3+i*.55)*scale;crown.castShadow=true;group.add(crown);}return group;}
+function makeSnowClump(x,z,scale=1){
+ const geometry=new THREE.SphereGeometry(1,12,9);
+ const p=geometry.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const vx=p.getX(i),vy=p.getY(i),vz=p.getZ(i);
+  const noise=1+Math.sin(vx*8+vz*5)*.075+Math.cos(vz*11-vy*4)*.055+(Math.random()-.5)*.045;
+  p.setXYZ(i,vx*noise,vy*(1+Math.sin(vx*5+vz*7)*.09),vz*noise);
+ }
+ geometry.computeVertexNormals();
+ const material=snowDriftMaterials[Math.floor(Math.random()*snowDriftMaterials.length)];
+ const mesh=new THREE.Mesh(geometry,material);
+ mesh.position.set(x,.04,z);
+ mesh.scale.set((1.1+Math.random()*1.5)*scale,(.42+Math.random()*.42)*scale,(1.2+Math.random()*1.7)*scale);
+ mesh.rotation.y=Math.random()*Math.PI;
+ mesh.castShadow=true;mesh.receiveShadow=true;
+ return mesh;
+}
 function makeRock(x,z,s){const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),mats.rock);mesh.position.set(x,s*.55,z);mesh.scale.set(1.5,.9,1);mesh.rotation.y=Math.random()*3;mesh.castShadow=true;return mesh;}
 function makeRibbon(group,segmentZ,start,length,width,y,material,lateral=0,steps=Math.max(2,Math.ceil(length/2))){
  const positions=[],uvs=[],indices=[];
@@ -101,12 +118,24 @@ function createSegment(z){
    const zz=segmentLength*(i+.3)/4;
    const x=side*(12+Math.random()*15);
    group.add(Math.random()>.25?makeTree(x,zz,0.75+Math.random()*.8):makeRock(x,zz,1+Math.random()*2));
-   if(winter&&Math.random()>.35){
-    const drift=new THREE.Mesh(new THREE.SphereGeometry(1,9,6),snowDriftMaterials[Math.floor(Math.random()*snowDriftMaterials.length)]);
-    drift.position.set(side*(roadWidth/2+1.1+Math.random()*2.5),-.02,zz+(Math.random()-.5)*3);
-    drift.scale.set(1.1+Math.random()*2.4,.16+Math.random()*.2,.65+Math.random()*1.4);
-    drift.rotation.y=Math.random()*Math.PI;drift.receiveShadow=true;group.add(drift);
-   }
+  }
+  if(winter){
+   // Several overlapping, uneven snow mounds form visible piled-up banks.
+   const bankZ=[3,11,20,29];
+   bankZ.forEach((bankPos)=>{
+    if(Math.random()>.12){
+     const bankX=side*(6.8+Math.random()*5.8);
+     const bankScale=.9+Math.random()*.9;
+     group.add(makeSnowClump(bankX,bankPos+(Math.random()-.5)*2,bankScale));
+     if(Math.random()>.2){
+      group.add(makeSnowClump(bankX+side*(.8+Math.random()*1.1),bankPos+(Math.random()-.5)*2,bankScale*.72));
+     }
+     if(Math.random()>.55){
+      group.add(makeSnowClump(bankX-side*(.7+Math.random()),bankPos+(Math.random()-.5)*2,bankScale*.62));
+     }
+    }
+   });
+  }
   }
  }
  // Dashed center line follows the same curve as the asphalt.
