@@ -90,8 +90,10 @@ try {
   }
 
   await page.locator('#camera').click();
+  await page.waitForFunction(() => window.__cameraDebug?.mode === 1, null, { timeout: 3000 });
   const cameraModeOne = await page.evaluate(() => window.__cameraDebug?.mode);
   await page.locator('#camera').click();
+  await page.waitForFunction(() => window.__cameraDebug?.mode === 2, null, { timeout: 3000 });
   const cameraModeTwo = await page.evaluate(() => window.__cameraDebug?.mode);
   if (cameraModeOne !== 1 || cameraModeTwo !== 2) throw new Error('Camera mode switching failed');
 
