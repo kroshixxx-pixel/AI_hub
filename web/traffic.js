@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 // Traffic, overtaking, collision damage and city dressing for G81 browser build.
 export function initTraffic(api) {
   const {scene, player, getSpeed, roadCurve, roadWidth} = api;
@@ -155,7 +156,12 @@ export function initTraffic(api) {
       while(cityBlocks.length)scene.remove(cityBlocks.pop());
     }
     const lane=clamp(Math.round((px-roadCurve(pz))/4.5)*4.5,-4.5,4.5);
-    if(Math.abs(lane-lastLane)>.8){lastLane=lane;}
+    if(Math.abs(lane-lastLane)>.8){
+      const returningToLane=lane<lastLane;
+      const closing=cars.find(c=>!c.userData.opposing && c.userData.z>pz && c.userData.z-pz<12 && Math.abs(c.position.x-(roadCurve(pz)+lane))<2.8);
+      if(returningToLane && closing){announce('CUT BACK IN TOO EARLY',0);window.__lastManeuver='Cut Back In Too Early';}
+      lastLane=lane;
+    }
     lastPlayerZ=pz;
   }
   function tick(){
