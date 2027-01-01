@@ -19,7 +19,7 @@ public class G81World : MonoBehaviour
         QualitySettings.vSyncCount = 0;
         CreateLighting();
         CreateRoots();
-        CreatePlayerPlaceholder();
+        CreatePlayer();
         for (int i = 0; i < segmentCount; i++) CreateSegment(i * segmentLength);
         CreateCamera();
         CreateHud();
@@ -34,9 +34,8 @@ public class G81World : MonoBehaviour
         player.position = new Vector3(Mathf.Clamp(player.position.x, -roadWidth * .38f, roadWidth * .38f), player.position.y, player.position.z);
 
         if (player.position.z + segmentLength * 5f > nextSegmentZ)
-        {
             CreateSegment(nextSegmentZ);
-        }
+
         if (gameCamera != null)
         {
             Vector3 target = player.position + new Vector3(0f, 4.2f, -8f);
@@ -63,10 +62,66 @@ public class G81World : MonoBehaviour
         CreateMaterial("Grass", new Color(.20f, .34f, .16f));
     }
 
-    private void CreatePlayerPlaceholder()
+    private void CreatePlayer()
     {
-        player = new GameObject("G81 Vehicle Placeholder").transform;
+        player = new GameObject("G81 Player Vehicle").transform;
         player.position = new Vector3(0f, .65f, 8f);
+
+        // Place the licensed FBX at:
+        // Assets/Resources/Vehicles/BMW_M3_Touring_G81.fbx
+        // Unity imports it as a GameObject that Resources.Load can instantiate.
+        GameObject vehicleAsset = Resources.Load<GameObject>("Vehicles/BMW_M3_Touring_G81");
+        if (vehicleAsset != null)
+        {
+            var model = Instantiate(vehicleAsset, player);
+            model.name = "BMW M3 Touring G81";
+            FitVehicleModel(model.transform);
+            Debug.Log("G81 vehicle model loaded from Resources/Vehicles/BMW_M3_Touring_G81.");
+            return;
+        }
+
+        CreateTemporaryVehiclePlaceholder();
+        Debug.LogWarning("BMW G81 model not found. Add BMW_M3_Touring_G81.fbx to Assets/Resources/Vehicles/ to replace the temporary block.");
+    }
+
+    private void FitVehicleModel(Transform modelRoot)
+    {
+        var renderers = modelRoot.GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0) return;
+
+        Bounds bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++)
+            bounds.Encapsulate(renderers[i].bounds);
+
+        // Standardize the longest horizontal dimension as the car's length (Z axis).
+        if (bounds.size.x > bounds.size.z)
+        {
+            modelRoot.Rotate(0f, 90f, 0f, Space.Self);
+            bounds = CalculateBounds(modelRoot);
+        }
+
+        // Bring the imported asset close to real-world G81 dimensions.
+        float currentLength = Mathf.Max(bounds.size.z, 0.01f);
+        float uniformScale = 4.75f / currentLength;
+        modelRoot.localScale *= uniformScale;
+        bounds = CalculateBounds(modelRoot);
+
+        // Center the car on the player anchor and place its wheels on ground level.
+        Vector3 correction = new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
+        modelRoot.position += correction;
+    }
+
+    private Bounds CalculateBounds(Transform root)
+    {
+        var renderers = root.GetComponentsInChildren<Renderer>();
+        Bounds bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++)
+            bounds.Encapsulate(renderers[i].bounds);
+        return bounds;
+    }
+
+    private void CreateTemporaryVehiclePlaceholder()
+    {
         var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
         body.name = "Temporary vehicle body - replace with licensed G81 model";
         body.transform.SetParent(player, false);
