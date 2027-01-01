@@ -80,7 +80,41 @@ for(const x of [-1.03,1.03])for(const z of [-1.45,1.45]){const wheel=new THREE.M
 car.position.set(roadCurve(5)-2.25,0,5);
 
 function roadCurve(z){return Math.sin(z*.0042)*15+Math.sin(z*.0013)*8;}
-function makeTree(x,z,scale=1){const group=new THREE.Group();group.name='roadsideTree';group.userData.roadsideNature=true;group.position.set(x,0,z);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mats.trunk);trunk.position.y=1.05*scale;trunk.castShadow=true;group.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.17)*scale,2.3*scale,7),mats.leaf);crown.position.y=(2.3+i*.55)*scale;crown.castShadow=true;group.add(crown);}return group;}
+function makeTree(x,z,scale=1){
+ const group=new THREE.Group();group.name='roadsideTree';group.userData.roadsideNature=true;group.position.set(x,0,z);
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13*scale,.25*scale,2.7*scale,9),mats.trunk);
+ trunk.position.y=1.35*scale;trunk.castShadow=true;group.add(trunk);
+ const branchMat=mats.trunk;
+ for(let i=0;i<4;i++){
+  const branch=new THREE.Mesh(new THREE.CylinderGeometry(.035*scale,.085*scale,1.05*scale,6),branchMat);
+  branch.position.set((i%2?1:-1)*.42*scale,(1.65+i*.22)*scale,((i%3)-1)*.18*scale);
+  branch.rotation.z=(i%2?-.72:.72);branch.rotation.x=(i%3-1)*.24;branch.castShadow=true;group.add(branch);
+ }
+ // Shared broadleaf crown geometry with softly irregular surfaces; no stacked cone silhouettes.
+ const crownGeometry=new THREE.SphereGeometry(1,12,9);
+ const pos=crownGeometry.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  const px=pos.getX(i),py=pos.getY(i),pz=pos.getZ(i);
+  const n=1+Math.sin(px*8+pz*5)*.075+Math.cos(py*9-pz*4)*.055;
+  pos.setXYZ(i,px*n,py*n,pz*n);
+ }
+ crownGeometry.computeVertexNormals();
+ const clusters=[
+  [0,3.15,0,1.02,.98,.96],
+  [-.62,2.85,.08,.72,.76,.74],
+  [.58,2.92,-.12,.76,.8,.78],
+  [.08,3.72,.18,.78,.72,.82],
+  [-.28,3.42,-.58,.64,.72,.68],
+  [.48,3.38,.48,.66,.7,.7]
+ ];
+ for(const [cx,cy,cz,sx,sy,sz] of clusters){
+  const crown=new THREE.Mesh(crownGeometry,mats.leaf);
+  crown.position.set(cx*scale,cy*scale,cz*scale);
+  crown.scale.set(sx*scale,sy*scale,sz*scale);
+  crown.castShadow=true;crown.receiveShadow=true;group.add(crown);
+ }
+ return group;
+}
 let snowBankTemplate=null;
 let snowBankInstanceCount=0;
 window.__snowbankDebug={status:'loading',source:'snowbank-v2-lod0.glb',meshCount:0,instanceCount:0,error:null};
