@@ -55,7 +55,7 @@ function createSegment(z){
 for(let i=0;i<12;i++)createSegment(i*segmentLength);
 function loadHellcat(){
  const loader=new FBXLoader();
- loader.load('../Assets/Resources/Vehicles/FINAL_MODEL_Hellcat15.fbx',obj=>{
+ loader.load('./Assets/Resources/Vehicles/FINAL_MODEL_Hellcat15.fbx',obj=>{
   const box=new THREE.Box3().setFromObject(obj);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
   const scale=4.7/Math.max(size.x,size.z);obj.scale.setScalar(scale);obj.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);
   obj.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;if(n.material){const mats=Array.isArray(n.material)?n.material:[n.material];mats.forEach(m=>{if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;});}}});
