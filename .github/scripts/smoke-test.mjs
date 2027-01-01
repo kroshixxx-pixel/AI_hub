@@ -77,7 +77,45 @@ try {
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
   if (failed.length) throw new Error('Failed network requests: ' + JSON.stringify(failed));
 
-  console.log('HELLCAT_BROWSER_TEST_OK', JSON.stringify(result));
+  await page.waitForTimeout(1200);
+  const beforeDrive = await page.evaluate(() => ({
+    physics: window.__vehiclePhysics,
+    camera: window.__cameraDebug
+  }));
+  if (!beforeDrive.physics || !beforeDrive.camera || !Number.isFinite(beforeDrive.camera.y) || beforeDrive.camera.y < 1.2) {
+    throw new Error('Vehicle physics or safe camera follow did not initialize: ' + JSON.stringify(beforeDrive));
+  }
+  if (Math.abs(beforeDrive.physics.roadOffset) > 4.0) {
+    throw new Error('Vehicle spawned outside the asphalt safety envelope: ' + JSON.stringify(beforeDrive.physics));
+  }
+
+  await page.locator('#camera').click();
+  const cameraModeOne = await page.evaluate(() => window.__cameraDebug?.mode);
+  await page.locator('#camera').click();
+  const cameraModeTwo = await page.evaluate(() => window.__cameraDebug?.mode);
+  if (cameraModeOne !== 1 || cameraModeTwo !== 2) throw new Error('Camera mode switching failed');
+
+  await page.locator('#environment').click();
+  const cityEnabled = await page.evaluate(() => window.__cityMode === true);
+  await page.locator('#environment').click();
+  if (!cityEnabled) throw new Error('City environment toggle failed');
+
+  const gas = await page.locator('#gas').boundingBox();
+  await page.mouse.move(gas.x + gas.width/2, gas.y + gas.height/2);
+  await page.mouse.down();
+  await page.waitForTimeout(1400);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const driven = await page.evaluate(() => ({
+    speed: window.__vehiclePhysics?.speedKmh,
+    roadOffset: window.__vehiclePhysics?.roadOffset,
+    cameraY: window.__cameraDebug?.y
+  }));
+  if (!(driven.speed > 5)) throw new Error('Throttle did not accelerate the vehicle: ' + JSON.stringify(driven));
+  if (Math.abs(driven.roadOffset) > 4.0) throw new Error('Vehicle escaped the asphalt boundary during straight acceleration: ' + JSON.stringify(driven));
+  if (!(driven.cameraY >= 1.2)) throw new Error('Camera clipped below the road during acceleration: ' + JSON.stringify(driven));
+
+  console.log('ENDLESS_DRIVE_FIX_TEST_OK', JSON.stringify({initial:result,beforeDrive,driven,cameraModes:[cameraModeOne,cameraModeTwo],cityEnabled}));
 } finally {
   await browser.close();
 }
