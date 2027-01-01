@@ -73,6 +73,34 @@ car.position.set(0,0,5);
 
 function roadCurve(z){return Math.sin(z*.0042)*15+Math.sin(z*.0013)*8;}
 function makeTree(x,z,scale=1){const group=new THREE.Group();group.position.set(x,0,z);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mats.trunk);trunk.position.y=1.05*scale;trunk.castShadow=true;group.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.17)*scale,2.3*scale,7),mats.leaf);crown.position.y=(2.3+i*.55)*scale;crown.castShadow=true;group.add(crown);}return group;}
+function makeSnowBank(group,segmentZ,side){
+ const positions=[],indices=[];
+ const profile=[[-2.2,.03],[-1.55,.38],[-.85,1.02],[-.15,1.48],[.55,1.36],[1.3,.78],[2.05,.18],[2.35,.03]];
+ const steps=34;
+ const base=roadCurve(segmentZ);
+ for(let i=0;i<=steps;i++){
+  const z=segmentLength*i/steps;
+  const curve=roadCurve(segmentZ+z)-base;
+  const drift= Math.sin((segmentZ+z)*.19)*.22;
+  for(const [offset,height] of profile){
+   positions.push(curve+side*(7.25+offset+drift),height,z);
+  }
+ }
+ const row=profile.length;
+ for(let i=0;i<steps;i++){
+  for(let j=0;j<row-1;j++){
+   const a=i*row+j,b=a+row;
+   indices.push(a,b,a+1,a+1,b,b+1);
+  }
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setIndex(indices);geometry.computeVertexNormals();
+ const material=new THREE.MeshStandardMaterial({color:0xe6edf0,roughness:1,side:THREE.DoubleSide});
+ const bank=new THREE.Mesh(geometry,material);
+ bank.position.y=-.12;bank.castShadow=true;bank.receiveShadow=true;
+ group.add(bank);
+}
 function makeSnowClump(x,z,scale=1){
  const geometry=new THREE.SphereGeometry(1,12,9);
  const p=geometry.attributes.position;
@@ -120,19 +148,9 @@ function createSegment(z){
    group.add(Math.random()>.25?makeTree(x,zz,0.75+Math.random()*.8):makeRock(x,zz,1+Math.random()*2));
   }
   if(winter){
-   // Dense, tall, overlapping banks sit directly beside both road shoulders.
-   // Repeated large mounds overlap across segment boundaries into continuous drifts.
-   for(let bankPos=-1;bankPos<segmentLength+2;bankPos+=4.8){
-    const bankX=side*(7.1+Math.random()*1.15);
-    const bankScale=1.35+Math.random()*.75;
-    group.add(makeSnowClump(bankX,bankPos+(Math.random()-.5)*1.8,bankScale));
-    group.add(makeSnowClump(bankX+side*(.9+Math.random()*.7),bankPos+1.1+(Math.random()-.5)*1.8,bankScale*.82));
-    if(Math.random()>.35){
-     group.add(makeSnowClump(bankX-side*(.6+Math.random()*.5),bankPos-1.2+(Math.random()-.5),bankScale*.72));
-    }
-   }
-  }
- }
+   // Continuous raised snow berm with a rounded, uneven crest.
+   makeSnowBank(group,z,side);
+  } }
  // Dashed center line follows the same curve as the asphalt.
  for(let zz=1;zz<segmentLength;zz+=12){
   makeRibbon(group,z,zz,5,.11,.027,mats.line,0,3);
