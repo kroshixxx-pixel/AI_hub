@@ -3,6 +3,9 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const canvas=document.querySelector('#scene');
+// Never let the loading badge depend on WebGL rendering or external model downloads.
+const loadingOverlay=document.querySelector('#loading');
+const loadingWatchdog=setTimeout(()=>{loadingOverlay.style.display='none';},5000);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9bb4c2);
 scene.fog=new THREE.Fog(0x9bb4c2,65,260);
@@ -241,9 +244,9 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
   firstFrameRendered=true;
   const loading=document.querySelector('#loading');
   loading.textContent='Трасса готова';
+  clearTimeout(loadingWatchdog);
   setTimeout(()=>{loading.style.display='none';},650);
  }
 }
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));});
-document.querySelector('#loading').textContent='Подготовка загородной трассы…';
