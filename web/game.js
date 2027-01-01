@@ -86,36 +86,34 @@ snowBankLoader.load('./snowbank-v2-lod0.glb',gltf=>{
  segments.forEach(segment=>{
   for(const side of [-1,1]) addSnowBankModel(segment,segment.position.z,side);
  });
-},undefined,error=>{console.error('Snowbank GLB failed to load; using procedural snowbanks:',error);segments.forEach(segment=>{for(const side of [-1,1])addSnowBankModel(segment,segment.position.z,side);});});
+},undefined,error=>{console.error('Snowbank GLB failed to load:',error);});
 function addSnowBankModel(group,segmentZ,side){
- // Keep the banks close to the asphalt so they remain inside the camera view on portrait phones.
- const bankName='visibleSnowBank'+(side<0?'Left':'Right');
+ // Use only the user's imported GLB asset; no procedural mound substitute.
+ if(!snowBankTemplate)return;
+ const bankName='importedSnowBank'+(side<0?'Left':'Right');
  if(group.getObjectByName(bankName))return;
  const bank=new THREE.Group();
  bank.name=bankName;
- for(let i=0;i<12;i++){
-  const z=1.2+i*2.8;
-  const mound=makeSnowClump(0,z,.92+Math.random()*.18);
-  mound.position.set(side*(6.65+Math.random()*.18),.43,z);
-  mound.scale.set(1.35+Math.random()*.28,.78+Math.random()*.18,1.9+Math.random()*.32);
-  mound.material=snowDriftMaterials[1];
-  mound.castShadow=true;
-  mound.receiveShadow=true;
-  bank.add(mound);
+ // Repeat the imported bank mesh along each road segment, fitting its bounds to a natural roadside profile.
+ for(let i=0;i<4;i++){
+  const model=snowBankTemplate.clone(true);
+  model.rotation.y=0;
+  model.updateMatrixWorld(true);
+  let bounds=new THREE.Box3().setFromObject(model);
+  const initialSize=bounds.getSize(new THREE.Vector3());
+  // Normalize assets authored along X so the long axis follows the road (Z).
+  if(initialSize.x>initialSize.z){model.rotation.y=Math.PI/2;model.updateMatrixWorld(true);bounds=new THREE.Box3().setFromObject(model);}
+  const size=bounds.getSize(new THREE.Vector3());
+  const center=bounds.getCenter(new THREE.Vector3());
+  const sx=3.35/Math.max(size.x,.001);
+  const sy=1.65/Math.max(size.y,.001);
+  const sz=8.25/Math.max(size.z,.001);
+  model.scale.set(sx,sy,sz);
+  model.position.set(side*6.85-center.x*sx,-bounds.min.y*sy,1.2+i*8.35-center.z*sz);
+  model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
+  bank.add(model);
  }
  group.add(bank);
-}
-function addProceduralSnowBank(group,side){
- // Keep snowbanks visible even if the external GLB is slow or unavailable.
- if(group.children.some(child=>child.userData.proceduralSnowbankSide===side))return;
- const fallback=new THREE.Group();fallback.userData.proceduralSnowbankSide=side;
- for(let i=0;i<7;i++){
-  const z=2+i*4.8;
-  const x=side*(8.1+Math.random()*.55);
-  const clump=makeSnowClump(x,z,.82+Math.random()*.48);
-  clump.position.x=x;fallback.add(clump);
- }
- group.add(fallback);
 }
 function makeSnowClump(x,z,scale=1){
  const geometry=new THREE.SphereGeometry(1,12,9);
@@ -164,7 +162,7 @@ function createSegment(z){
    group.add(Math.random()>.25?makeTree(x,zz,0.75+Math.random()*.8):makeRock(x,zz,1+Math.random()*2));
   }
   if(winter){
-   // Imported GLB snowbank model is added when its asynchronous load completes.
+   // The imported GLB is placed once it has loaded; there is no procedural substitute.
    addSnowBankModel(group,z,side);
   } }
  // Dashed center line follows the same curve as the asphalt.
