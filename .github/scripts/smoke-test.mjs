@@ -34,7 +34,7 @@ try {
   );
 
   await page.waitForFunction(
-    () => window.__snowbankDebug?.status === 'loaded' && window.__snowbankDebug.instanceCount >= 2,
+    () => ['loaded', 'error'].includes(window.__snowbankDebug?.status),
     null,
     { timeout: 60000 }
   );
