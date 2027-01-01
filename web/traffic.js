@@ -87,18 +87,18 @@ export function initTraffic(api) {
     if(api.onImpact)api.onImpact(impact);
   }
   function createCityBlock(z) {
-    const group=new THREE.Group(); group.userData.city=true;
+    const group=new THREE.Group(); group.userData.city=true; group.position.z=z;
     const side= Math.random()>.5?1:-1, x=side*rnd(12,23);
     const w=rnd(7,13), h=rnd(10,28), d=rnd(9,18);
     const building=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:[0xb9b1a1,0xaaaeb0,0xd0c5b1,0x858d91][Math.floor(Math.random()*4)],roughness:.92}));
-    building.position.set(x,h/2,z);building.castShadow=true;building.receiveShadow=true;group.add(building);
+    building.position.set(x,h/2,0);building.castShadow=true;building.receiveShadow=true;group.add(building);
     const floors=Math.max(2,Math.floor(h/3));
     for(let f=0;f<floors;f++)for(let col=0;col<Math.floor(w/2.2);col++){
       const win=new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.35),new THREE.MeshStandardMaterial({color:Math.random()>.15?0x7c9ca9:0xf0dca5,emissive:Math.random()>.8?0x332811:0x000000,roughness:.3}));
-      win.position.set(x-w/2+1.2+col*2.2,1.8+f*2.8,z+d/2+.012);group.add(win);
+      win.position.set(x-w/2+1.2+col*2.2,1.8+f*2.8,d/2+.012);group.add(win);
     }
     const shop=new THREE.Mesh(new THREE.BoxGeometry(w+.2,.7,d+.2),new THREE.MeshStandardMaterial({color:0x374e5a,roughness:.7}));
-    shop.position.set(x,.45,z);group.add(shop);
+    shop.position.set(x,.45,0);group.add(shop);
     scene.add(group); return group;
   }
   function spawnTraffic() {
