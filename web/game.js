@@ -109,37 +109,38 @@ function addSnowBankModel(group,segmentZ,side){
  if(group.getObjectByName(bankName))return;
  const bank=new THREE.Group();
  bank.name=bankName;
- // The asset is authored with its long axis along X; rotate it so the length follows the road.
+ // Keep the uploaded model's proportions. Its native long axis is X, so turn it to follow the road.
  for(let i=0;i<4;i++){
   const model=snowBankTemplate.clone(true);
-  // Keep the GLB's authored scale (3x) and offset, then normalize the roadside dimensions.
-  const authoredScale=model.scale.clone();
   model.position.set(0,0,0);
   model.rotation.set(0,0,0);
+  model.scale.setScalar(1);
   model.updateMatrixWorld(true);
   let bounds=new THREE.Box3().setFromObject(model);
   let size=bounds.getSize(new THREE.Vector3());
-  const rotated=size.x>size.z;
-  if(rotated)model.rotation.y=Math.PI/2;
+  const rotateToRoad=size.x>size.z;
+  if(rotateToRoad)model.rotation.y=Math.PI/2;
   model.updateMatrixWorld(true);
   bounds=new THREE.Box3().setFromObject(model);
   size=bounds.getSize(new THREE.Vector3());
-  const fx=3.4/Math.max(size.x,.001);
-  const fy=1.65/Math.max(size.y,.001);
-  const fz=8.1/Math.max(size.z,.001);
-  // Rotation swaps the local X/Z axes, so map target dimensions back to local scale.
-  model.scale.set(
-   authoredScale.x*(rotated?fz:fx),
-   authoredScale.y*fy,
-   authoredScale.z*(rotated?fx:fz)
-  );
-  const worldFx=rotated?fx:fz;
-  const worldFz=rotated?fz:fx;
+  // The model's length follows Z and is 8 metres; scale uniformly to avoid distorting the asset.
+  const scale=8.0/Math.max(size.x,size.z,.001);
+  model.scale.setScalar(scale);
+  const center=bounds.getCenter(new THREE.Vector3());
+  const targetX=side*6.35;
   const targetZ=1.0+i*8.25;
-  model.position.set(side*6.7-bounds.getCenter(new THREE.Vector3()).x*worldFx,
-   -bounds.min.y*fy,
-   targetZ-bounds.getCenter(new THREE.Vector3()).z*worldFz);
-  model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
+  model.position.set(targetX-center.x*scale,-bounds.min.y*scale,targetZ-center.z*scale);
+  model.userData.importedSnowbank=true;
+  model.traverse(node=>{
+   if(node.isMesh){
+    node.castShadow=true;
+    node.receiveShadow=true;
+    if(node.material){
+     const materials=Array.isArray(node.material)?node.material:[node.material];
+     materials.forEach(material=>{material.side=THREE.DoubleSide;material.needsUpdate=true;});
+    }
+   }
+  });
   bank.add(model);
  }
  group.add(bank);
@@ -273,6 +274,29 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  camera.position.lerp(targetPos,1-Math.exp(-4*dt));camera.lookAt(targetLook);
  document.querySelector('#speed').textContent=Math.round(speed*2.7);document.querySelector('#distance').textContent=distance.toFixed(1)+' km';
  renderer.render(scene,camera);
+ // Track real imported-model bounds inside the current camera frustum, including portrait viewports.
+ if(snowBankTemplate){
+  camera.updateMatrixWorld(true);
+  const viewProjection=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  const frustum=new THREE.Frustum().setFromProjectionMatrix(viewProjection);
+  let visibleModelCount=0;
+  let sampleBounds=null;
+  for(const segment of segments){
+   for(const side of [-1,1]){
+    const bank=segment.getObjectByName('importedSnowBank'+(side<0?'Left':'Right'));
+    if(!bank)continue;
+    bank.traverse(node=>{
+     if(node.userData.importedSnowbank){
+      const bounds=new THREE.Box3().setFromObject(node);
+      if(frustum.intersectsBox(bounds))visibleModelCount++;
+      if(!sampleBounds){const size=bounds.getSize(new THREE.Vector3());sampleBounds={min:bounds.min.toArray(),max:bounds.max.toArray(),size:size.toArray()};}
+     }
+    });
+   }
+  }
+  window.__snowbankDebug.visibleModelCount=visibleModelCount;
+  window.__snowbankDebug.sampleBounds=sampleBounds;
+ }
  if(!firstFrameRendered){
   firstFrameRendered=true;
   const loading=document.querySelector('#loading');
