@@ -70,6 +70,7 @@ const mats={
 };
 const snowDriftMaterials=[0xdce6eb,0xe8eef1,0xcbd9e0].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
 const roadWidth=10, segmentLength=34, segments=[];
+window.__roadSegments=segments;
 let winter=true, cameraMode=0, speed=0, distance=0, steer=0, throttle=0, braking=false;
 const car=new THREE.Group();scene.add(car);
 const placeholder=new THREE.Group();car.add(placeholder);
@@ -79,7 +80,7 @@ for(const x of [-1.03,1.03])for(const z of [-1.45,1.45]){const wheel=new THREE.M
 car.position.set(roadCurve(5)-2.25,0,5);
 
 function roadCurve(z){return Math.sin(z*.0042)*15+Math.sin(z*.0013)*8;}
-function makeTree(x,z,scale=1){const group=new THREE.Group();group.position.set(x,0,z);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mats.trunk);trunk.position.y=1.05*scale;trunk.castShadow=true;group.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.17)*scale,2.3*scale,7),mats.leaf);crown.position.y=(2.3+i*.55)*scale;crown.castShadow=true;group.add(crown);}return group;}
+function makeTree(x,z,scale=1){const group=new THREE.Group();group.name='roadsideTree';group.userData.roadsideNature=true;group.position.set(x,0,z);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mats.trunk);trunk.position.y=1.05*scale;trunk.castShadow=true;group.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.17)*scale,2.3*scale,7),mats.leaf);crown.position.y=(2.3+i*.55)*scale;crown.castShadow=true;group.add(crown);}return group;}
 let snowBankTemplate=null;
 let snowBankInstanceCount=0;
 window.__snowbankDebug={status:'loading',source:'snowbank-v2-lod0.glb',meshCount:0,instanceCount:0,error:null};
@@ -173,7 +174,7 @@ function makeSnowClump(x,z,scale=1){
  mesh.castShadow=true;mesh.receiveShadow=true;
  return mesh;
 }
-function makeRock(x,z,s){const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),mats.rock);mesh.position.set(x,s*.55,z);mesh.scale.set(1.5,.9,1);mesh.rotation.y=Math.random()*3;mesh.castShadow=true;return mesh;}
+function makeRock(x,z,s){const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),mats.rock);mesh.name='roadsideRock';mesh.userData.roadsideNature=true;mesh.position.set(x,s*.55,z);mesh.scale.set(1.5,.9,1);mesh.rotation.y=Math.random()*3;mesh.castShadow=true;return mesh;}
 function makeRibbon(group,segmentZ,start,length,width,y,material,lateral=0,steps=Math.max(2,Math.ceil(length/2))){
  const positions=[],uvs=[],indices=[];
  const base=roadCurve(segmentZ);
