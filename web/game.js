@@ -177,7 +177,6 @@ function loadHellcat(){
  const tryLoad=(index)=>{
   if(index>=candidates.length){
    console.error('Hellcat FBX could not be loaded from either expected project location.');
-   loading.textContent='Не удалось загрузить Hellcat: проверьте папку Assets';
    return;
   }
   const candidate=candidates[index];
@@ -202,14 +201,11 @@ function loadHellcat(){
    });
    placeholder.visible=false;
    car.add(obj);
-   loading.textContent='Dodge Challenger Hellcat загружен';
-   setTimeout(()=>loading.style.display='none',1700);
   },undefined,err=>{
    console.warn('Hellcat load attempt failed:',candidate.url,err);
    tryLoad(index+1);
   });
  };
- loading.textContent='Загрузка Dodge Challenger Hellcat…';
  tryLoad(0);
 }
 loadHellcat();
@@ -226,6 +222,7 @@ addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')steer=1;if(e.
 addEventListener('keyup',e=>{if(['ArrowLeft','a','ArrowRight','d'].includes(e.key))steer=0;if(['ArrowUp','w'].includes(e.key))throttle=0;if(['ArrowDown','s'].includes(e.key))braking=false;});
 
 const clock=new THREE.Clock();
+let firstFrameRendered=false;
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
  const target=throttle?45:18;speed=THREE.MathUtils.damp(speed,braking?0:target,braking?5:1.4,dt);
  distance+=speed*dt/3600;car.position.z+=speed*dt*.22;const curve=roadCurve(car.position.z);car.position.x=THREE.MathUtils.damp(car.position.x,curve+steer*3.1,2.4,dt);car.rotation.y=THREE.MathUtils.damp(car.rotation.y,-steer*.12,3,dt);
@@ -239,6 +236,12 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  camera.position.lerp(targetPos,1-Math.exp(-4*dt));camera.lookAt(targetLook);
  document.querySelector('#speed').textContent=Math.round(speed*2.7);document.querySelector('#distance').textContent=distance.toFixed(1)+' km';
  renderer.render(scene,camera);
+ if(!firstFrameRendered){
+  firstFrameRendered=true;
+  const loading=document.querySelector('#loading');
+  loading.textContent='Трасса готова';
+  setTimeout(()=>{loading.style.display='none';},650);
+ }
 }
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));});
