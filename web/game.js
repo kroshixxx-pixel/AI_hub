@@ -76,7 +76,7 @@ const placeholder=new THREE.Group();car.add(placeholder);
 const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.68,4.55),mats.car);body.position.y=.72;body.castShadow=true;placeholder.add(body);
 const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.66,2.05),mats.glass);cabin.position.set(0,1.28,-.15);placeholder.add(cabin);
 for(const x of [-1.03,1.03])for(const z of [-1.45,1.45]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.24,16),new THREE.MeshStandardMaterial({color:0x111315,roughness:.9}));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.4,z);wheel.castShadow=true;placeholder.add(wheel);}
-car.position.set(0,0,5);
+car.position.set(roadCurve(5)-2.25,0,5);
 
 function roadCurve(z){return Math.sin(z*.0042)*15+Math.sin(z*.0013)*8;}
 function makeTree(x,z,scale=1){const group=new THREE.Group();group.position.set(x,0,z);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mats.trunk);trunk.position.y=1.05*scale;trunk.castShadow=true;group.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.05-i*.17)*scale,2.3*scale,7),mats.leaf);crown.position.y=(2.3+i*.55)*scale;crown.castShadow=true;group.add(crown);}return group;}
