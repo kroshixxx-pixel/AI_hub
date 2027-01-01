@@ -3,6 +3,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { initTraffic } from './traffic.js?v=traffic-crash-city-v1';
 
 const canvas=document.querySelector('#scene');
 // Never let the loading badge depend on WebGL rendering or external model downloads.
@@ -247,6 +248,7 @@ function loadHellcat(){
    placeholder.visible=false;
    document.querySelector('#loading').textContent='Dodge Challenger Hellcat загружен';
    car.add(obj);
+   window.__hellcatModel=obj;
   },undefined,err=>{
    console.warn('Hellcat load attempt failed:',candidate.url,err);
    tryLoad(index+1);
@@ -290,7 +292,7 @@ function roadHeading(z){
 }
 function animate(){
  requestAnimationFrame(animate);
- const frameDt=Math.min(clock.getDelta(),.04);
+ const frameDt=window.__gamePaused?0:Math.min(clock.getDelta(),.04);
  const steps=Math.max(1,Math.ceil(frameDt/(1/120)));
  const dt=frameDt/steps;
  let longitudinalAcceleration=0;
@@ -434,4 +436,5 @@ function animate(){
  }
 }
 animate();
+initTraffic({scene,player:car,getSpeed:()=>longitudinalVelocity,roadCurve,roadWidth,onImpact:(impact)=>{longitudinalVelocity*=Math.max(.12,1-impact/100);yawRate+=Math.sign(Math.random()-.5)*Math.min(.7,impact/120);}});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));});
