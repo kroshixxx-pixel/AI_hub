@@ -325,9 +325,10 @@ function animate(){
   const limit=mu*load;
   return limit*Math.tanh(raw/Math.max(limit,1));
  };
- let frontLateralForce=tireCurve(frontSlip,frontStiffness,frontLoad);
- let rearLateralForce=tireCurve(rearSlip,rearStiffness,rearLoad);
- // Rear tires share their friction budget with engine torque (traction control is not forced on).
+ const tireActivity=smoothstep(1,5,forwardSpeed);
+ let frontLateralForce=tireCurve(frontSlip,frontStiffness,frontLoad)*tireActivity;
+ let rearLateralForce=tireCurve(rearSlip,rearStiffness,rearLoad)*tireActivity;
+ // Rear tires share their friction budget between cornering and engine torque.
  const rearLongitudinalForce=Math.min(engineForce,Math.sqrt(Math.max(0,(mu*rearLoad)**2-rearLateralForce**2)));
  const frontLongitudinalForce=0;
  // Combined tire forces create the actual yaw moment; no scripted steering rotation.
