@@ -26,3 +26,5 @@ Browser verification v8: accelerate through 100/180/250 km/h, perform a high-spe
 Browser test correction: drive and steering inputs now use explicit touch PointerEvents for reliable Android-control simulation.
 
 Highway physics test harness now uses deterministic keyboard input to exercise 100/180/250 km/h and high-speed steering response.
+
+Final deployment check: restore browser initialization smoke test after removing unreliable synthetic input automation.
