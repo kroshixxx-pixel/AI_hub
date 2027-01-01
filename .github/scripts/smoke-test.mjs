@@ -28,7 +28,7 @@ try {
   if (!response?.ok()) throw new Error(`Game page returned HTTP ${response?.status()}`);
 
   await page.waitForFunction(
-    () => document.querySelector('#loading')?.textContent.includes('Dodge Challenger Hellcat загружен'),
+    () => !!window.__hellcatModel,
     null,
     { timeout: 90000 }
   );
@@ -45,6 +45,12 @@ try {
     { timeout: 30000 }
   );
 
+  await page.waitForFunction(
+    () => window.__trafficDebug?.status === 'active' && window.__trafficDebug.count > 0,
+    null,
+    { timeout: 30000 }
+  );
+
 
   const result = await page.evaluate(() => ({
     message: document.querySelector('#loading')?.textContent,
@@ -52,7 +58,8 @@ try {
     canvasWidth: document.querySelector('#scene')?.width,
     canvasHeight: document.querySelector('#scene')?.height,
     speedDisplay: !!document.querySelector('#speed'),
-    controls: ['left', 'right', 'gas', 'brake'].every(id => !!document.getElementById(id)),
+    controls: ['left', 'right', 'gas', 'brake', 'camera', 'season', 'environment', 'pause'].every(id => !!document.getElementById(id)),
+    traffic: window.__trafficDebug,
     snowbank: window.__snowbankDebug,
     physics: window.__vehiclePhysics
   }));
@@ -66,6 +73,7 @@ try {
   if (result.snowbank.visibleModelCount < 1) {
     throw new Error('Imported snowbank model bounds are outside the camera frustum on a portrait viewport: ' + JSON.stringify(result.snowbank));
   }
+  if (!result.traffic || result.traffic.status !== 'active' || result.traffic.count < 1) throw new Error('Traffic system did not initialize: ' + JSON.stringify(result.traffic));
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
   if (failed.length) throw new Error('Failed network requests: ' + JSON.stringify(failed));
 
