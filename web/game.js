@@ -129,7 +129,7 @@ function addSnowBankModel(group,segmentZ,side){
   const center=bounds.getCenter(new THREE.Vector3());
   const targetX=side*6.35;
   const targetZ=1.0+i*8.25;
-  model.position.set(targetX-center.x*scale,-bounds.min.y*scale,targetZ-center.z*scale);
+  model.position.set(targetX-center.x*scale,-bounds.min.y*scale-0.22,targetZ-center.z*scale);
   model.userData.importedSnowbank=true;
   model.traverse(node=>{
    if(node.isMesh){
