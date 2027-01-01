@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 
 const canvas=document.querySelector('#scene');
 // Never let the loading badge depend on WebGL rendering or external model downloads.
@@ -82,8 +83,12 @@ let snowBankTemplate=null;
 let snowBankInstanceCount=0;
 window.__snowbankDebug={status:'loading',source:'snowbank-v2-lod0.glb',meshCount:0,instanceCount:0,error:null};
 const snowBankLoader=new GLTFLoader();
-// The supplied GLB uses EXT_meshopt_compression; without this decoder GLTFLoader rejects it.
+// The supplied GLB requires both meshopt geometry decoding and KTX2/Basis texture transcoding.
 snowBankLoader.setMeshoptDecoder(MeshoptDecoder);
+const snowBankKTX2Loader=new KTX2Loader();
+snowBankKTX2Loader.setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/');
+snowBankKTX2Loader.detectSupport(renderer);
+snowBankLoader.setKTX2Loader(snowBankKTX2Loader);
 snowBankLoader.load('./snowbank-v2-lod0.glb',gltf=>{
  snowBankTemplate=gltf.scene;
  snowBankTemplate.updateMatrixWorld(true);
